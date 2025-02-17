@@ -1,4 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
+  alert("Introducing ICEBERG MAKER 2.0, the latest iteration of our iceberg creation tool. Now, you can effortlessly create and upload fully functional webpages to showcase your favorite icebergs.");
+  
   const IMAGE_API_URL = 'https://image.pollinations.ai/prompt/';
 
   const categoryInput = document.getElementById('categoryInput');
@@ -408,7 +410,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setProgress(100);
     }
   }
-
+  
   async function addImageToZip(imgFolder, fact) {
     try {
       const response = await fetch(fact.imageURL);
@@ -418,14 +420,13 @@ document.addEventListener('DOMContentLoaded', () => {
       console.error(`Error downloading image for "${fact.name}":`, error);
     }
   }
-
+  
   function generateIndexHTML() {
     // Build the iceberg HTML content from the generated data.
     const icebergContent = generateIcebergHTML(icebergData, topicType.value);
     // Also include the research text (plain text without HTML tags)
     const researchText = researchTextEl.textContent || '';
     // This HTML template uses your provided markup and links the external stylesheet.
-    // An inline script is added to attach click event listeners to enable panel toggling.
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -444,19 +445,6 @@ document.addEventListener('DOMContentLoaded', () => {
     <h2>Research Text</h2>
     <pre>${researchText}</pre>
   </div>
-  <script>
-    document.addEventListener('DOMContentLoaded', function() {
-      var entries = document.querySelectorAll('.entries li');
-      entries.forEach(function(entry) {
-        entry.addEventListener('click', function() {
-          var panel = entry.querySelector('.panel-content');
-          if(panel) {
-            panel.classList.toggle('active');
-          }
-        });
-      });
-    });
-  </script>
 </body>
 </html>`;
   }
