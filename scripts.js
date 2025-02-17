@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
   const IMAGE_API_URL = 'https://image.pollinations.ai/prompt/';
-  
+
   const categoryInput = document.getElementById('categoryInput');
   const generateBtn = document.getElementById('generateBtn');
   const downloadBtn = document.getElementById('downloadBtn');
@@ -8,14 +8,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const icebergChart = document.getElementById('icebergChart');
   const topicType = document.getElementById('topicType');
   const levelCount = document.getElementById('levelCount');
-  const researchTextEl = document.getElementById('researchText');
-  
+  const researchTextEl = document.getElementById('researchText'); // Make sure this exists in your HTML
+
   let icebergData = [];
-  
+
   generateBtn.addEventListener('click', () => generateIceberg(categoryInput.value.trim()));
   downloadBtn.addEventListener('click', downloadAllResearch);
   topicType.addEventListener('change', updatePlaceholder);
-  
+
   function updatePlaceholder() {
     const type = topicType.value;
     categoryInput.placeholder = type === 'custom'
@@ -24,7 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ? 'e.g., Ancient Civilizations, UFO Sightings...'
         : 'e.g., Natural Disasters, Deep Sea Exploration...';
   }
-  
+
   function getLevelTitle(depth, type) {
     if (type === 'danger') {
       const titles = {
@@ -49,7 +49,6 @@ document.addEventListener('DOMContentLoaded', () => {
       };
       return titles[depth] || `Level ${depth}`;
     } else {
-      // Custom mode: use category-based titles
       const category = categoryInput.value.toLowerCase();
       let titles;
       if (category.includes('food') || category.includes('cooking') || category.includes('cuisine')) {
@@ -126,9 +125,10 @@ document.addEventListener('DOMContentLoaded', () => {
       return titles[depth] || `Level ${depth}`;
     }
   }
-  
+
   function generateIcebergPrompt(topic, type, levels) {
     let specificInstructions = '';
+
     if (type === 'custom') {
       const lowerTopic = topic.toLowerCase();
       if (lowerTopic.includes('food') || lowerTopic.includes('cooking') || lowerTopic.includes('cuisine')) {
@@ -160,14 +160,14 @@ document.addEventListener('DOMContentLoaded', () => {
         - Peculiar student traditions
         - Unexpected school facilities
         - Administrative mishaps
-        Focus on dangerous or harmful incidents.`;
+        - Focus on dangerous or harmful incidents.`;
       }
     }
-  
+
     return `Generate a ${levels}-level research iceberg for the topic: "${topic}". Each level should have EXACTLY 3 facts/items/examples, getting progressively more ${type === 'danger' ? 'dangerous and disturbing' : type === 'mystery' ? 'mysterious and enigmatic' : 'obscure and unusual'}.
-  
+
     ${specificInstructions}
-  
+
     Requirements:
     - All information must always be factually accurate and verifiable. Provide citations if possible, if unable to do this use best documented conspiracies or theories or info.
     - Each fact must include an imagePrompt field to generate an image related to the fact.
@@ -176,10 +176,10 @@ document.addEventListener('DOMContentLoaded', () => {
     - Facts should be real, documented cases or findings from the most well-known (level 1) down to the most obscure and controversial (last level).
     - Each entry should be a specific, concrete example rather than a general category or abstract information.
     - Focus on actual occurrences and findings rather than theories or possibilities.
-  
+
     Guidelines for ${type === 'custom' ? 'Standard' : type.charAt(0).toUpperCase() + type.slice(1)} Mode:
     ${generateLevelGuidelines(type, levels)}
-  
+
     interface Response {
       levels: Array<{
         depth: number;
@@ -211,7 +211,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     `;
   }
-  
+
   function generateLevelGuidelines(type, levels) {
     let guidelines = '';
     for (let i = 1; i <= levels; i++) {
@@ -220,7 +220,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     return guidelines;
   }
-  
+
   function getLevelDescription(depth, type, maxLevels) {
     const progress = depth / maxLevels;
     if (type === 'danger') {
@@ -243,7 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (progress < 0.9) return 'Rare discoveries with limited documentation';
     return 'Ultra-rare cases with scholarly backing';
   }
-  
+
   async function generateIceberg(topic) {
     if (!topic) return;
     const type = topicType.value;
@@ -268,14 +268,14 @@ document.addEventListener('DOMContentLoaded', () => {
       setProgress(100);
     }
   }
-  
+
   async function generateImageForFact(fact) {
     const seed = Math.floor(Math.random() * 1000000);
     const encodedPrompt = encodeURIComponent(fact.imagePrompt);
     let imageUrl = `${IMAGE_API_URL}${encodedPrompt}?nologo=true&seed=${seed}&width=300&height=300`;
     fact.imageURL = imageUrl;
   }
-  
+
   async function fetchIcebergData(topic, type, levels) {
     const response = await fetch('/api/ai_completion', {
       method: 'POST',
@@ -291,12 +291,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const data = await response.json();
     return data.levels;
   }
-  
+
   async function fetchAllImages(levels) {
     const imagePromises = levels.flatMap(level => level.facts.map(fact => generateImageForFact(fact)));
     await Promise.all(imagePromises);
   }
-  
+
   function generateIcebergHTML(levels, type) {
     let html = '';
     levels.forEach(level => {
@@ -314,7 +314,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     return html;
   }
-  
+
   function displayIceberg(levels, type) {
     icebergChart.innerHTML = '';
     levels.forEach((level) => {
@@ -338,7 +338,7 @@ document.addEventListener('DOMContentLoaded', () => {
       icebergChart.appendChild(levelDiv);
     });
   }
-  
+
   function toggleFactDetails(fact, element) {
     const existingPanel = element.nextElementSibling;
     if (existingPanel && existingPanel.classList.contains('panel-content')) {
@@ -350,7 +350,7 @@ document.addEventListener('DOMContentLoaded', () => {
       element.parentNode.insertBefore(panel, element.nextSibling);
     }
   }
-  
+
   function generateEntryContent(fact) {
     return `<img src="${fact.imageURL}" alt="${fact.imagePrompt}" width="300" height="300" class="float-left"/>
             <h3>${fact.name}</h3>
@@ -359,7 +359,7 @@ document.addEventListener('DOMContentLoaded', () => {
             ${fact.controversy ? `<p><strong>Controversy</strong>: ${fact.controversy}</p>` : ''}
             <div style="clear: both;"></div>`;
   }
-  
+
   async function downloadAllResearch() {
     const category = categoryInput.value.trim();
     if (!category || !icebergData.length) {
@@ -382,8 +382,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         return acc;
       }, `COMPLETE RESEARCH: ${category.toUpperCase()}\n\n`);
+      // Add research text file
       zip.file(`${sanitizeFilename(category)}_research.txt`, researchContent);
-  
+      // Add all images into the images folder
       for (const level of icebergData) {
         for (const fact of level.facts) {
           await addImageToZip(imgFolder, fact);
@@ -391,12 +392,12 @@ document.addEventListener('DOMContentLoaded', () => {
           setProgress((processedFacts / totalFacts) * 100);
         }
       }
-  
+      // Generate the full website index.html and styles.css
       const indexHTML = generateIndexHTML();
       zip.file("index.html", indexHTML);
       const stylesCSS = generateStylesCSS();
       zip.file("styles.css", stylesCSS);
-  
+      // Generate ZIP and trigger download
       const zipBlob = await zip.generateAsync({ type: 'blob' });
       triggerDownload(zipBlob, `${sanitizeFilename(category)}_website.zip`);
     } catch (error) {
@@ -407,7 +408,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setProgress(100);
     }
   }
-  
+
   async function addImageToZip(imgFolder, fact) {
     try {
       const response = await fetch(fact.imageURL);
@@ -417,10 +418,14 @@ document.addEventListener('DOMContentLoaded', () => {
       console.error(`Error downloading image for "${fact.name}":`, error);
     }
   }
-  
+
   function generateIndexHTML() {
+    // Build the iceberg HTML content from the generated data.
     const icebergContent = generateIcebergHTML(icebergData, topicType.value);
+    // Also include the research text (plain text without HTML tags)
     const researchText = researchTextEl.textContent || '';
+    // This HTML template uses your provided markup and links the external stylesheet.
+    // An inline script is added to attach click event listeners to enable panel toggling.
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -439,11 +444,25 @@ document.addEventListener('DOMContentLoaded', () => {
     <h2>Research Text</h2>
     <pre>${researchText}</pre>
   </div>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      var entries = document.querySelectorAll('.entries li');
+      entries.forEach(function(entry) {
+        entry.addEventListener('click', function() {
+          var panel = entry.querySelector('.panel-content');
+          if(panel) {
+            panel.classList.toggle('active');
+          }
+        });
+      });
+    });
+  </script>
 </body>
 </html>`;
   }
   
   function generateStylesCSS() {
+    // Paste your provided CSS code here:
     return `body {
   margin: 0;
   padding: 0;
@@ -622,15 +641,15 @@ p {
   padding: 5px 10px;
   font-size: 16px;
   border-radius: 5px;
-  border: 1px solid rgba(255,255,255,0.3);
-  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
   color: #fff;
   margin-left: 10px;
 }
 .topic-selector select:focus,
 .level-selector input:focus {
   outline: none;
-  border-color: rgba(255,255,255,0.5);
+  border-color: rgba(255, 255, 255, 0.5);
 }
 .controls {
   display: flex;
@@ -643,6 +662,15 @@ p {
 }
 #downloadBtn {
   padding: 0 10px;
+}
+.button-group input[type="text"] {
+  height: 40px;
+}
+.action-button {
+  height: 40px;
+}
+.progress-bar {
+  margin-top: 10px;
 }
 @keyframes rainbowShimmer {
   0% {
@@ -671,30 +699,30 @@ p {
   }
 }`;
   }
-  
+
   function toggleButtonState(button, isLoading, text) {
     button.classList.toggle('generating', isLoading);
     button.textContent = text;
   }
-  
+
   function resetProgress() {
     setProgress(0);
   }
-  
+
   function setProgress(percentage) {
     progressBar.style.width = `${percentage}%`;
   }
-  
+
   function sanitizeFilename(name) {
     return name.replace(/[^a-z0-9]/gi, '_').toLowerCase();
   }
-  
+
   function stripHTML(html) {
     const div = document.createElement('div');
     div.innerHTML = html;
     return div.textContent || div.innerText || '';
   }
-  
+
   function triggerDownload(blob, filename) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
