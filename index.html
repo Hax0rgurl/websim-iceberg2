@@ -14,7 +14,7 @@
       font-family: Arial, sans-serif;
       color: #fff;
       text-align: center;
-      min-height: 100vh
+      min-height: 100vh;
     }
     .overlay {
       background: rgba(0, 0, 50, 0.6);
@@ -23,30 +23,31 @@
       left: 0;
       width: 100%;
       height: 100%;
-      z-index: 1
+      z-index: 1;
     }
     .container {
       position: relative;
       z-index: 2;
-      padding: 50px 20px
+      padding: 50px 20px;
     }
     h1 {
       font-size: 48px;
       margin-bottom: 10px;
-      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5)
+      text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
     }
     p {
-      font-size: 18px
+      font-size: 18px;
     }
     .button-group {
       display: flex;
       gap: 10px;
       justify-content: center;
       align-items: center;
-      margin: 20px 0
+      margin: 20px 0;
     }
-    .button-group input[type="text"], .action-button {
-      height: 40px
+    .button-group input[type="text"],
+    .action-button {
+      height: 40px;
     }
     .action-button {
       padding: 0 20px;
@@ -59,17 +60,17 @@
       transition: background 0.3s;
       font-weight: normal;
       height: 40px;
-      line-height: 40px
+      line-height: 40px;
     }
     .action-button:hover {
-      background: rgba(255, 255, 255, 0.7)
+      background: rgba(255, 255, 255, 0.7);
     }
     .action-button.generating {
       background: linear-gradient(90deg, #ff0000, #ff9900, #33cc33, #00ccff, #9933ff);
       background-size: 300% 300%;
       animation: rainbowShimmer 2s linear infinite;
       color: blue;
-      font-weight: bold
+      font-weight: bold;
     }
     .progress-bar {
       width: 100%;
@@ -78,7 +79,7 @@
       overflow: hidden;
       height: 10px;
       margin: 10px 0;
-      position: relative
+      position: relative;
     }
     .progress {
       width: 0%;
@@ -86,28 +87,28 @@
       background: linear-gradient(90deg, #ff0000, #ff9900, #33cc33, #00ccff, #9933ff);
       background-size: 300% 300%;
       animation: rainbowShimmer 2s linear infinite;
-      transition: width 0.3s
+      transition: width 0.3s;
     }
     .iceberg-chart {
       margin: 50px auto;
       width: 90%;
       max-width: 800px;
-      text-align: left
+      text-align: left;
     }
     .level {
       margin-bottom: 20px;
       overflow: hidden;
-      animation: slideOpen 0.8s ease-out forwards
+      animation: slideOpen 0.8s ease-out forwards;
     }
     .level-title {
       font-size: 24px;
       margin-bottom: 10px;
       text-decoration: underline;
-      text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5)
+      text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
     }
     .entries {
       list-style: none;
-      padding: 0
+      padding: 0;
     }
     .entries li {
       background: rgba(255, 255, 255, 0.1);
@@ -119,20 +120,20 @@
       display: block;
       opacity: 0;
       transform: translateY(20px);
-      animation: fadeIn 0.5s forwards
+      animation: fadeIn 0.5s forwards;
     }
     .entries li:hover {
       background: rgba(255, 255, 255, 0.2);
-      transform: scale(1.02)
+      transform: scale(1.02);
     }
     .entries li:nth-child(1) {
-      animation-delay: 0.1s
+      animation-delay: 0.1s;
     }
     .entries li:nth-child(2) {
-      animation-delay: 0.2s
+      animation-delay: 0.2s;
     }
     .entries li:nth-child(3) {
-      animation-delay: 0.3s
+      animation-delay: 0.3s;
     }
     .panel-content {
       max-height: 0;
@@ -142,21 +143,51 @@
       margin-top: 10px;
       border-radius: 5px;
       padding: 0 15px;
-      color: #fff
+      color: #fff;
     }
     .panel-content.active {
       max-height: 5000px;
-      padding: 15px
+      padding: 15px;
     }
     img.float-left {
       float: left;
-      margin-right: 20px
+      margin-right: 20px;
     }
     h3 {
-      margin-top: 0
+      margin-top: 0;
     }
     p {
-      color: #fff
+      color: #fff;
+    }
+    .topic-selector {
+      margin-bottom: 15px;
+    }
+    .topic-selector select,
+    .level-selector input {
+      padding: 5px 10px;
+      font-size: 16px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      margin-left: 10px;
+    }
+    .topic-selector select:focus,
+    .level-selector input:focus {
+      outline: none;
+      border-color: rgba(255, 255, 255, 0.5);
+    }
+    .controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .level-selector {
+      margin-bottom: 15px;
+    }
+    #downloadBtn {
+      padding: 0 10px;
     }
     @keyframes rainbowShimmer {
       0% {
