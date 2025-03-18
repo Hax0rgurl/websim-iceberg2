@@ -241,6 +241,16 @@ document.addEventListener('DOMContentLoaded', () => {
     fact.imageURL = imageUrl;
   }
 
+  async function addImageToZip(imgFolder, fact) {
+    try {
+      const response = await fetch(fact.imageURL, { mode: 'no-cors' }); // Add mode: 'no-cors' here
+      const blob = await response.blob();
+      imgFolder.file(`${sanitizeFilename(fact.name)}.jpg`, blob);
+    } catch (error) {
+      console.error(`Error downloading image for "${fact.name}":`, error);
+    }
+  }
+
   async function fetchAllImages(levels) {
     const imagePromises = levels.flatMap(level => level.facts.map(fact => generateImageForFact(fact)));
     await Promise.all(imagePromises);
