@@ -8,21 +8,21 @@ document.addEventListener('DOMContentLoaded', () => {
   const icebergChart = document.getElementById('icebergChart');
   const topicType = document.getElementById('topicType');
   const levelCount = document.getElementById('levelCount');
-  const researchTextEl = document.getElementById('researchText'); 
-  const closeModalBtn = document.getElementById('closeModalBtn');
-  const introModal = document.getElementById('introModal');
+  const researchTextEl = document.getElementById('researchText'); // Ensure this element exists in your HTML
 
   let icebergData = [];
 
-  function showIntroModal() {
-    introModal.style.display = 'block';
-  }
-
-  closeModalBtn.addEventListener('click', () => {
-    introModal.style.display = 'none';
-  });
-
+  // Show intro modal on page load
   showIntroModal();
+
+  function showIntroModal() {
+    const modal = document.getElementById('introModal');
+    modal.style.display = 'block';
+    
+    document.getElementById('closeModalBtn').addEventListener('click', function() {
+      modal.style.display = 'none';
+    });
+  }
 
   function getLevelTitle(depth, type) {
     if (type === 'danger') {
@@ -252,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function addImageToZip(imgFolder, fact) {
     try {
-      const response = await fetch(fact.imageURL, { mode: 'no-cors' }); 
+      const response = await fetch(fact.imageURL, { mode: 'no-cors' }); // Add mode: 'no-cors' here
       const blob = await response.blob();
       imgFolder.file(`${sanitizeFilename(fact.name)}.jpg`, blob);
     } catch (error) {
