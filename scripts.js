@@ -8,11 +8,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const icebergChart = document.getElementById('icebergChart');
   const topicType = document.getElementById('topicType');
   const levelCount = document.getElementById('levelCount');
-  const researchTextEl = document.getElementById('researchText'); // Ensure this element exists in your HTML
+  const researchTextEl = document.getElementById('researchText'); 
+  const closeModalBtn = document.getElementById('closeModalBtn');
+  const introModal = document.getElementById('introModal');
 
   let icebergData = [];
 
-  // Show intro modal on page load
+  function showIntroModal() {
+    introModal.style.display = 'block';
+  }
+
+  closeModalBtn.addEventListener('click', () => {
+    introModal.style.display = 'none';
+  });
+
   showIntroModal();
 
   function getLevelTitle(depth, type) {
@@ -243,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function addImageToZip(imgFolder, fact) {
     try {
-      const response = await fetch(fact.imageURL, { mode: 'no-cors' }); // Add mode: 'no-cors' here
+      const response = await fetch(fact.imageURL, { mode: 'no-cors' }); 
       const blob = await response.blob();
       imgFolder.file(`${sanitizeFilename(fact.name)}.jpg`, blob);
     } catch (error) {
