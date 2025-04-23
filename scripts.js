@@ -1,6 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const IMAGE_API_URL = 'https://image.pollinations.ai/prompt/';
+  alert("Introducing ICEBERG MAKER 2.0, the latest iteration of our iceberg creation tool. Now, you can effortlessly create and download fully functional webpages to upload to your own server to showcase your favorite icebergs.");
 
+  const IMAGE_API_URL = 'https://image.pollinations.ai/prompt/';
   const categoryInput = document.getElementById('categoryInput');
   const generateBtn = document.getElementById('generateBtn');
   const downloadBtn = document.getElementById('downloadBtn');
@@ -8,251 +9,381 @@ document.addEventListener('DOMContentLoaded', () => {
   const icebergChart = document.getElementById('icebergChart');
   const topicType = document.getElementById('topicType');
   const levelCount = document.getElementById('levelCount');
-  const researchTextEl = document.getElementById('researchText'); // Ensure this element exists in your HTML
+  const researchTextEl = document.getElementById('researchText');
 
   let icebergData = [];
 
-  // Show intro modal on page load
-  showIntroModal();
+  // Ultra-Muse-style input history & hotkeys
+  if (window.localStorage.getItem('icebergRecentTopics')) {
+    try {
+      let rec = JSON.parse(window.localStorage.getItem('icebergRecentTopics'));
+      if (rec.length) categoryInput.placeholder = rec[0];
+    } catch {}
+  }
+  categoryInput.addEventListener('keydown', e => {
+    // Up/down for previous topics (like Ultra Iceberg)
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      let rec = [];
+      try { rec = JSON.parse(localStorage.getItem('icebergRecentTopics')) || []; } catch {}
+      if (rec.length) {
+        let idx = rec.indexOf(categoryInput.value);
+        if (e.key === 'ArrowUp') idx = (idx <= 0 ? rec.length - 1 : idx - 1);
+        else idx = (idx + 1) % rec.length;
+        categoryInput.value = rec[idx];
+        e.preventDefault();
+      }
+    }
+    // Ctrl-Enter to generate
+    if (e.ctrlKey && e.key === 'Enter') {
+      e.preventDefault();
+      generateBtn.click();
+    }
+  });
 
-  function showIntroModal() {
-    const modal = document.getElementById('introModal');
-    modal.style.display = 'block';
-    
-    document.getElementById('closeModalBtn').addEventListener('click', function() {
-      modal.style.display = 'none';
-    });
+  topicType.addEventListener('change', updatePlaceholder);
+  generateBtn.addEventListener('click', () => generateIceberg(categoryInput.value.trim()));
+  downloadBtn.addEventListener('click', downloadAllResearch);
+
+  function updatePlaceholder() {
+    const type = topicType.value;
+    if (type === 'custom') {
+      categoryInput.placeholder = getLastCustomPlaceholder();
+    } else if (type === 'mystery') {
+      categoryInput.placeholder = 'e.g., Ancient Civilizations, UFO Sightings...';
+    } else {
+      categoryInput.placeholder = 'e.g., Natural Disasters, Deep Sea Exploration...';
+    }
+  }
+
+  function getLastCustomPlaceholder() {
+    let rec = [];
+    try { rec = JSON.parse(localStorage.getItem('icebergRecentTopics')) || []; } catch {}
+    return rec[0] || 'Enter your topic...';
   }
 
   function getLevelTitle(depth, type) {
     if (type === 'danger') {
-      const titles = {
-        1: 'Safe',
-        2: 'Caution',
-        3: 'Warning',
-        4: 'Danger',
-        5: 'Extreme Danger',
-        6: 'Critical',
-        7: 'Deadly'
-      };
-      return titles[depth] || `Level ${depth}`;
+      const titles = ['Safe', 'Caution', 'Warning', 'Danger', 'Extreme Danger', 'Critical', 'Deadly'];
+      return titles[depth - 1] || `Level ${depth}`;
     } else if (type === 'mystery') {
-      const titles = {
-        1: 'Common Knowledge',
-        2: 'Lesser Known',
-        3: 'Hidden Truth',
-        4: 'Obscure',
-        5: 'Enigmatic',
-        6: 'Forbidden',
-        7: 'Ancient Secret'
-      };
-      return titles[depth] || `Level ${depth}`;
+      const titles = [
+        'Common Knowledge', 'Lesser Known', 'Hidden Truth', 'Obscure', 'Enigmatic', 'Forbidden', 'Ancient Secret'
+      ];
+      return titles[depth - 1] || `Level ${depth}`;
     } else {
       const category = categoryInput.value.toLowerCase();
       let titles;
       if (category.includes('food') || category.includes('cooking') || category.includes('cuisine')) {
-        titles = {
-          1: 'Mostly Found',
-          2: 'Sometimes Found',
-          3: 'Rarely Found',
-          4: 'Strangely Found',
-          5: 'Unexpectedly Found',
-          6: 'Surprisingly Found',
-          7: 'Shockingly Found'
-        };
+        titles = [
+          'Mostly Found', 'Sometimes Found', 'Rarely Found', 'Strangely Found',
+          'Unexpectedly Found', 'Surprisingly Found', 'Shockingly Found'
+        ];
       } else if (category.includes('science') || category.includes('research') || category.includes('discovery')) {
-        titles = {
-          1: 'Established Theory',
-          2: 'Recent Findings',
-          3: 'Ongoing Research',
-          4: 'Experimental',
-          5: 'Theoretical',
-          6: 'Groundbreaking',
-          7: 'Revolutionary'
-        };
+        titles = [
+          'Established Theory', 'Recent Findings', 'Ongoing Research', 'Experimental',
+          'Theoretical', 'Groundbreaking', 'Revolutionary'
+        ];
       } else if (category.includes('history') || category.includes('ancient') || category.includes('civilization')) {
-        titles = {
-          1: 'Documented',
-          2: 'Lesser Known',
-          3: 'Partially Lost',
-          4: 'Forgotten',
-          5: 'Mysterious',
-          6: 'Legendary',
-          7: 'Mythical'
-        };
+        titles = [
+          'Documented', 'Lesser Known', 'Partially Lost', 'Forgotten',
+          'Mysterious', 'Legendary', 'Mythical'
+        ];
       } else if (category.includes('tech') || category.includes('technology') || category.includes('digital')) {
-        titles = {
-          1: 'Consumer Grade',
-          2: 'Professional',
-          3: 'Cutting Edge',
-          4: 'Experimental',
-          5: 'Prototype',
-          6: 'Classified',
-          7: 'Future Tech'
-        };
+        titles = [
+          'Consumer Grade', 'Professional', 'Cutting Edge', 'Experimental',
+          'Prototype', 'Classified', 'Future Tech'
+        ];
       } else if (category.includes('art') || category.includes('culture') || category.includes('creative')) {
-        titles = {
-          1: 'Mainstream',
-          2: 'Underground',
-          3: 'Avant-garde',
-          4: 'Experimental',
-          5: 'Revolutionary',
-          6: 'Visionary',
-          7: 'Transcendent'
-        };
+        titles = [
+          'Mainstream', 'Underground', 'Avant-garde', 'Experimental',
+          'Revolutionary', 'Visionary', 'Transcendent'
+        ];
       } else if (category.includes('nature') || category.includes('animal') || category.includes('wildlife')) {
-        titles = {
-          1: 'Common Species',
-          2: 'Rare Finds',
-          3: 'Endangered',
-          4: 'Near Mythical',
-          5: 'Recently Discovered',
-          6: 'Unconfirmed',
-          7: 'Legendary'
-        };
+        titles = [
+          'Common Species', 'Rare Finds', 'Endangered', 'Near Mythical',
+          'Recently Discovered', 'Unconfirmed', 'Legendary'
+        ];
       } else {
-        titles = {
-          1: 'Surface Level',
-          2: 'Intermediate',
-          3: 'Advanced',
-          4: 'Expert',
-          5: 'Specialist',
-          6: 'Master',
-          7: 'Ultimate'
-        };
+        titles = [
+          'Surface Level', 'Intermediate', 'Advanced', 'Expert',
+          'Specialist', 'Master', 'Ultimate'
+        ];
       }
-      return titles[depth] || `Level ${depth}`;
+      return titles[depth - 1] || `Level ${depth}`;
     }
-  }
-
-  function generateIcebergPrompt(topic, type, levels) {
-    let specificInstructions = '';
-
-    if (type === 'custom') {
-      const lowerTopic = topic.toLowerCase();
-      if (lowerTopic.includes('food') || lowerTopic.includes('cooking') || lowerTopic.includes('cuisine')) {
-        specificInstructions = `
-        Focus on actual findings in food like:
-        - Foreign objects found (hair, plastic, metal)
-        - Surprising ingredients or contaminants
-        - Manufacturing errors or quality control issues
-        - Storage or handling incidents
-        - Unexpected color changes or reactions
-        - Packaging mishaps
-        Avoid focusing on deliberately dangerous foods or toxic ingredients.`;
-      } else if (lowerTopic.includes('tech') || lowerTopic.includes('technology')) {
-        specificInstructions = `
-        Focus on actual technology issues like:
-        - Software glitches and bugs
-        - Hardware malfunctions
-        - User interface mistakes
-        - Data storage failures
-        - Network problems
-        - Security vulnerabilities
-        Avoid focusing on hypothetical or future technology.`;
-      } else if (lowerTopic.includes('school') || lowerTopic.includes('education')) {
-        specificInstructions = `
-        Focus on actual school incidents like:
-        - Unusual classroom events
-        - Strange school rules or policies
-        - Odd teaching methods
-        - Peculiar student traditions
-        - Unexpected school facilities
-        - Administrative mishaps
-        - Focus on dangerous or harmful incidents.`;
-      }
-    }
-
-    return `Generate a ${levels}-level research iceberg for the topic: "${topic}". Each level should have EXACTLY 3 facts/items/examples, getting progressively more ${type === 'danger' ? 'dangerous and disturbing' : type === 'mystery' ? 'mysterious and enigmatic' : 'obscure and unusual'}.
-
-    ${specificInstructions}
-
-    Requirements:
-    - All information must always be factually accurate and verifiable. Provide citations if possible, if unable to do this use best documented conspiracies or theories or info.
-    - Each fact must include an imagePrompt field to generate an image related to the fact.
-    - Each fact must include 2-3 sentences for each of the following sections: description, significance, and controversy (if any). Be detailed.
-    - If the user's topic includes "DO NOT" or similar negative instructions, those elements must be completely omitted.
-    - Facts should be real, documented cases or findings from the most well-known (level 1) down to the most obscure and controversial (last level).
-    - Each entry should be a specific, concrete example rather than a general category or abstract information.
-    - Focus on actual occurrences and findings rather than theories or possibilities.
-
-    Guidelines for ${type === 'custom' ? 'Standard' : type.charAt(0).toUpperCase() + type.slice(1)} Mode:
-    ${generateLevelGuidelines(type, levels)}
-
-    interface Response {
-      levels: Array<{
-        depth: number;
-        title: string;
-        facts: Array<{
-          name: string;
-          description: string;
-          significance: string;
-          controversy?: string;
-          imagePrompt: string;
-        }>;
-      }>;
-    }
-    {
-      "levels": [
-        {
-          "depth": 1,
-          "title": "Surface Level",
-          "facts": [
-            {
-              "name": "Specific Example Name",
-              "description": "Detailed description of actual finding (2-3 sentences).",
-              "significance": "Real-world impact (2-3 sentences).",
-              "imagePrompt": "An image of..."
-            }
-          ]
-        }
-      ]
-    }
-    `;
   }
 
   function generateLevelGuidelines(type, levels) {
-    let guidelines = '';
+    let text = '';
     for (let i = 1; i <= levels; i++) {
-      const title = getLevelTitle(i, type);
-      guidelines += `- ${type === 'custom' ? title : `Level ${i} (${title})`}: ${getLevelDescription(i, type, levels)}\n`;
+      text += `- ${getLevelTitle(i, type)}: ${getLevelDescription(i, type, levels)}\n`;
     }
-    return guidelines;
+    return text;
   }
 
   function getLevelDescription(depth, type, maxLevels) {
-    const progress = depth / maxLevels;
+    // Varied depth descriptions like Ultra Iceberg
+    const frac = depth / maxLevels;
     if (type === 'danger') {
-      if (progress < 0.3) return 'Documented incidents with minimal risk';
-      if (progress < 0.5) return 'Concerning cases with potential hazards';
-      if (progress < 0.7) return 'Severe incidents with documented casualties';
-      if (progress < 0.9) return 'Catastrophic events with widespread impact';
-      return 'Existential threats and unprecedented disasters';
+      if (frac <= 0.2) return 'Minimal risk findings';
+      if (frac <= 0.4) return 'Incidents with notable concern';
+      if (frac <= 0.6) return 'Severe mishaps with casualties';
+      if (frac <= 0.8) return 'Extreme, rare, or catastrophic hazards';
+      return 'Existential threats or bizarre, infamous cases';
     }
     if (type === 'mystery') {
-      if (progress < 0.3) return 'Intriguing but well-documented phenomena';
-      if (progress < 0.5) return 'Unexplained incidents with multiple witnesses';
-      if (progress < 0.7) return 'Cryptic discoveries with limited evidence';
-      if (progress < 0.9) return 'Ancient enigmas and supernatural theories';
-      return 'Reality-defying phenomena and cosmic mysteries';
+      if (frac <= 0.2) return 'Openly discussed, little mystery';
+      if (frac <= 0.4) return 'Speculative, but somewhat known';
+      if (frac <= 0.6) return 'Little-known findings, hard to verify';
+      if (frac <= 0.8) return 'Obscure, cryptic, or supernatural';
+      return 'Legendary, possibly fabricated, or cosmic mystery';
     }
-    if (progress < 0.3) return 'Common knowledge with detailed documentation';
-    if (progress < 0.5) return 'Specialist knowledge from academic sources';
-    if (progress < 0.7) return 'Obscure findings from verified archives';
-    if (progress < 0.9) return 'Rare discoveries with limited documentation';
-    return 'Ultra-rare cases with scholarly backing';
+    if (frac <= 0.2) return 'Well-documented, commonly reported';
+    if (frac <= 0.4) return 'Specialist knowledge or unusual cases';
+    if (frac <= 0.6) return 'Obscure incidents from credible archives';
+    if (frac <= 0.8) return 'Rare events, limited documentation';
+    return 'Ultra-rare, legendary or almost mythical';
+  }
+
+  function generateIcebergPrompt(topic, type, levels) {
+    // Use best parts of prompt logic from both tools (focus/on-topic, imagePrompt, detailed facts)
+    let specificInstructions = '';
+    const lowerTopic = topic.toLowerCase();
+
+    if (type === 'custom') {
+      if (lowerTopic.includes('food') || lowerTopic.includes('cooking') || lowerTopic.includes('cuisine')) {
+        specificInstructions = `
+- All entries must be about actual, real examples of unusual or unexpected things found in or with food (e.g. hair, plastic, misplaced substances, color reactions, etc).
+- Do NOT include deadly foods, intentionally toxic foods, or generic dishes.`;
+      } else if (lowerTopic.includes('tech') || lowerTopic.includes('technology')) {
+        specificInstructions = `
+- Entries must focus on real-world malfunctions, bugs, or bizarre events in technology—skip future/conceptual/hypothetical items.`;
+      } else if (lowerTopic.includes('school')) {
+        specificInstructions = `
+- All entries should be authentic incidents or oddities from real schools—avoid generalizations and focus on true cases.`;
+      }
+      // Optionally extend with more focused instructions for other types...
+    }
+
+    return `Generate an iceberg with ${levels} levels for the topic: "${topic}". Each level must have exactly 3 unique facts/items/examples, each with:
+- name
+- description (2-3 sentences, clear, real-world, specific)
+- significance (2-3 sentences, why interesting, impact)
+- controversy? (if relevant)
+- imagePrompt (describing what to visualize, relevant to the fact for AI image gen)
+
+${specificInstructions}
+
+All information must be as factual as possible. Omit any instruction containing "DO NOT" in the topic. Do not include generic categories—use only unique/specific examples. The facts in first levels are well-known and progressive lower levels should be more obscure, rare, or controversial. 
+
+Guidelines for Level Depths:
+${generateLevelGuidelines(type, levels)}
+
+interface Response {
+  levels: Array<{
+    depth: number;
+    title: string;
+    facts: Array<{
+      name: string;
+      description: string;
+      significance: string;
+      controversy?: string;
+      imagePrompt: string;
+    }>;
+  }>;
+}
+Format output as valid JSON for the above interface, with detailed fields.
+`;
+  }
+
+  async function generateIceberg(topic) {
+    if (!topic) return;
+    // Save recent topic for UX
+    let rec = [];
+    try { rec = JSON.parse(localStorage.getItem('icebergRecentTopics')) || []; } catch {}
+    rec = [topic, ...rec.filter(r => r !== topic)].slice(0, 10);
+    localStorage.setItem('icebergRecentTopics', JSON.stringify(rec));
+    updatePlaceholder();
+
+    const type = topicType.value;
+    const levels = parseInt(levelCount.value);
+    if (levels < 3 || levels > 7) {
+      alert('Please select between 3 and 7 levels');
+      return;
+    }
+    toggleButtonState(generateBtn, true, 'Generating...');
+    resetProgress();
+    icebergChart.innerHTML = '';
+    researchTextEl.style.display = 'none';
+    try {
+      icebergData = await fetchIcebergData(topic, type, levels);
+      await fetchAllImages(icebergData);
+      displayIceberg(icebergData, type);
+      displayResearchText(icebergData);
+    } catch (error) {
+      console.error('Error generating iceberg:', error);
+      alert('Error generating iceberg');
+    } finally {
+      toggleButtonState(generateBtn, false, 'Generate');
+      setProgress(100);
+    }
+  }
+
+  async function fetchIcebergData(topic, type, levels) {
+    const response = await fetch('/api/ai_completion', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json','Accept': 'application/json'},
+      body: JSON.stringify({
+        prompt: generateIcebergPrompt(topic, type, levels),
+        data: topic
+      })
+    });
+    const data = await response.json();
+    if (!data.levels || !Array.isArray(data.levels)) throw new Error('Malformed AI response');
+    // Structure protection: always ensure facts[] at each level
+    data.levels.forEach(l => { if (!Array.isArray(l.facts)) l.facts = []; });
+    return data.levels;
+  }
+
+  async function fetchAllImages(levels) {
+    let idx = 0, total = 0;
+    levels.forEach(l => total += l.facts.length);
+    for (const level of levels) {
+      for (const fact of level.facts) {
+        await generateImageForFact(fact);
+        setProgress(++idx / total * 80);
+      }
+    }
+    setProgress(90);
   }
 
   async function generateImageForFact(fact) {
+    // Based on Ultra-Iceberg: allow imagePrompt override, fallback etc.
     const seed = Math.floor(Math.random() * 1000000);
-    const encodedPrompt = encodeURIComponent(fact.imagePrompt);
-    let imageUrl = `${IMAGE_API_URL}${encodedPrompt}?nologo=true&seed=${seed}&width=300&height=300`;
+    const prompt = encodeURIComponent(fact.imagePrompt || fact.name);
+    let imageUrl = `${IMAGE_API_URL}${prompt}?nologo=true&seed=${seed}&width=300&height=300`;
     fact.imageURL = imageUrl;
+  }
+
+  function displayIceberg(levels, type) {
+    icebergChart.innerHTML = '';
+    levels.forEach((level) => {
+      const levelDiv = document.createElement('div');
+      levelDiv.className = 'level';
+      levelDiv.setAttribute('data-depth', level.depth);
+
+      const titleEl = document.createElement('h2');
+      titleEl.className = 'level-title';
+      titleEl.textContent = `Level ${level.depth} - ${getLevelTitle(level.depth, type)}`;
+      levelDiv.appendChild(titleEl);
+
+      const entriesList = document.createElement('ul');
+      entriesList.className = 'entries';
+
+      level.facts.forEach((fact, i) => {
+        const li = document.createElement('li');
+        li.tabIndex = 0; // accessibility
+        li.textContent = fact.name;
+        li.style.animationDelay = `${(i * 0.12)}s`;
+        li.addEventListener('click', () => toggleFactPanel(fact, li));
+        li.addEventListener('keydown', (e) => { if (e.key === 'Enter') li.click(); });
+        entriesList.appendChild(li);
+      });
+
+      levelDiv.appendChild(entriesList);
+      icebergChart.appendChild(levelDiv);
+    });
+  }
+
+  function toggleFactPanel(fact, element) {
+    // UltraMuse/UltraIceberg: close any open, open the new, so only one per column/level
+    const parentUL = element.parentNode;
+    Array.from(parentUL.children).forEach(li => {
+      const panel = li.nextElementSibling;
+      if (panel && panel.classList.contains('panel-content')) panel.classList.remove('active');
+    });
+
+    if (element.nextElementSibling && element.nextElementSibling.classList.contains('panel-content')) {
+      element.nextElementSibling.classList.toggle('active');
+      return;
+    }
+    const panel = document.createElement('div');
+    panel.className = 'panel-content active';
+    panel.innerHTML = generateEntryContent(fact);
+    element.parentNode.insertBefore(panel, element.nextSibling);
+  }
+
+  function generateEntryContent(fact) {
+    return `<img src="${fact.imageURL}" alt="${fact.imagePrompt || fact.name}" width="300" height="300" class="float-left"/>
+      <h3>${fact.name}</h3>
+      <p><strong>Description:</strong> ${fact.description}</p>
+      <p><strong>Significance:</strong> ${fact.significance}</p>
+      ${fact.controversy ? `<p><strong>Controversy:</strong> ${fact.controversy}</p>` : ''}
+      <div style="clear: both;"></div>`;
+  }
+
+  function displayResearchText(levels) {
+    // Like Ultra Iceberg: aggregate into a plain or Markdown research text output for download
+    let txt = `RESEARCH RECAP: ${categoryInput.value}\n\n`;
+    levels.forEach(level => {
+      txt += `=== Level ${level.depth} - ${getLevelTitle(level.depth, topicType.value)} ===\n\n`;
+      level.facts.forEach(fact => {
+        txt += `--- ${fact.name} ---\n${fact.description}\nSignificance: ${fact.significance}\n`;
+        if (fact.controversy) txt += `Controversy: ${fact.controversy}\n`;
+        txt += '\n';
+      });
+    });
+    researchTextEl.textContent = txt;
+    researchTextEl.style.display = 'block';
+  }
+
+  async function downloadAllResearch() {
+    const category = categoryInput.value.trim();
+    if (!category || !icebergData.length) {
+      alert('Please generate an iceberg chart first!');
+      return;
+    }
+    toggleButtonState(downloadBtn, true, 'Downloading...');
+    resetProgress();
+    try {
+      const zip = new JSZip();
+      const imgFolder = zip.folder('images');
+      let totalFacts = 0, processedFacts = 0;
+      const researchContent = icebergData.reduce((acc, level) => {
+        acc += `\n=== Level ${level.depth} - ${getLevelTitle(level.depth, topicType.value)} ===\n\n`;
+        level.facts.forEach(fact => {
+          totalFacts++;
+          const content = stripHTML(generateEntryContent(fact));
+          acc += `--- ${fact.name} ---\n${content}\n\n`;
+        });
+        return acc;
+      }, `COMPLETE RESEARCH: ${category.toUpperCase()}\n\n`);
+      zip.file(`${sanitizeFilename(category)}_research.txt`, researchContent);
+      // Save every image in ZIP
+      for (const level of icebergData) {
+        for (const fact of level.facts) {
+          await addImageToZip(imgFolder, fact);
+          processedFacts++;
+          setProgress((processedFacts / totalFacts) * 90);
+        }
+      }
+      // Add generated index.html and styles.css
+      zip.file('index.html', generateIndexHTML());
+      zip.file('styles.css', generateStylesCSS());
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+      triggerDownload(zipBlob, `${sanitizeFilename(category)}_iceberg_site.zip`);
+    } catch (error) {
+      console.error('Error downloading research:', error);
+      alert('Error downloading research');
+    } finally {
+      toggleButtonState(downloadBtn, false, 'Download All');
+      setProgress(100);
+    }
   }
 
   async function addImageToZip(imgFolder, fact) {
     try {
-      const response = await fetch(fact.imageURL, { mode: 'no-cors' }); // Add mode: 'no-cors' here
+      const response = await fetch(fact.imageURL);
       const blob = await response.blob();
       imgFolder.file(`${sanitizeFilename(fact.name)}.jpg`, blob);
     } catch (error) {
@@ -260,9 +391,41 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  async function fetchAllImages(levels) {
-    const imagePromises = levels.flatMap(level => level.facts.map(fact => generateImageForFact(fact)));
-    await Promise.all(imagePromises);
+  function generateIndexHTML() {
+    // Mini static site with iceberg result; uses same styles
+    const icebergContent = generateIcebergHTML(icebergData, topicType.value);
+    let researchText = (researchTextEl && researchTextEl.textContent) ? researchTextEl.textContent : '';
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href=".">
+  <meta charset="UTF-8">
+  <title>Generated Iceberg for ${categoryInput.value}</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="overlay"></div>
+  <div class="container">
+    <h1>Generated Iceberg for ${categoryInput.value}</h1>
+    <div id="icebergChart" class="iceberg-chart">
+      ${icebergContent}
+    </div>
+    <h2>Research Text</h2>
+    <pre>${escapeForHtml(researchText)}</pre>
+  </div>
+</body>
+</html>`;
+  }
+
+  function escapeForHtml(str) {
+    return (str || '').replace(/[<>&'"]/g, function (c) {
+      return {'<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&#39;', '"': '&quot;'}[c];
+    });
+  }
+
+  function generateStylesCSS() {
+    // Just take the current .css code so it's in sync with UI
+    return document.querySelector('style') ? document.querySelector('style').innerHTML : '';
   }
 
   function generateIcebergHTML(levels, type) {
@@ -278,53 +441,35 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
         </li>`;
       });
-      html += `</ul></div>`;
+      html += '</ul></div>';
     });
     return html;
   }
 
-  function displayIceberg(levels, type) {
-    icebergChart.innerHTML = '';
-    levels.forEach((level) => {
-      const levelDiv = document.createElement('div');
-      levelDiv.className = 'level';
-      levelDiv.setAttribute('data-depth', level.depth);
-      const titleEl = document.createElement('h2');
-      titleEl.className = 'level-title';
-      titleEl.textContent = `Level ${level.depth} - ${getLevelTitle(level.depth, type)}`;
-      levelDiv.appendChild(titleEl);
-      const entriesList = document.createElement('ul');
-      entriesList.className = 'entries';
-      level.facts.forEach((fact, i) => {
-        const li = document.createElement('li');
-        li.textContent = fact.name;
-        li.addEventListener('click', () => toggleFactDetails(fact, li));
-        li.style.animationDelay = `${(i * 0.1)}s`;
-        entriesList.appendChild(li);
-      });
-      levelDiv.appendChild(entriesList);
-      icebergChart.appendChild(levelDiv);
-    });
+  function toggleButtonState(button, isLoading, text) {
+    button.classList.toggle('generating', isLoading);
+    button.textContent = text;
+  }
+  function resetProgress() { setProgress(0); }
+  function setProgress(perc) { progressBar.style.width = `${perc}%`; }
+  function sanitizeFilename(name) { return (name || '').replace(/[^a-z0-9_\-]/gi, '_').replace(/_+/g, '_').replace(/^_+|_+$/g, '').toLowerCase() || 'iceberg'; }
+  function stripHTML(html) {
+    const div = document.createElement('div');
+    div.innerHTML = html;
+    return div.textContent || div.innerText || '';
+  }
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 
-  function toggleFactDetails(fact, element) {
-    const existingPanel = element.nextElementSibling;
-    if (existingPanel && existingPanel.classList.contains('panel-content')) {
-      existingPanel.classList.toggle('active');
-    } else {
-      const panel = document.createElement('div');
-      panel.className = 'panel-content active';
-      panel.innerHTML = generateEntryContent(fact);
-      element.parentNode.insertBefore(panel, element.nextSibling);
-    }
-  }
+  // UI startup improvement: focus the input box if it's empty (from Muse)
+  if (!categoryInput.value) setTimeout(()=>categoryInput.focus(), 350);
 
-  function generateEntryContent(fact) {
-    return `<img src="${fact.imageURL}" alt="${fact.imagePrompt}" width="300" height="300" class="float-left"/>
-            <h3>${fact.name}</h3>
-            <p><strong>Description</strong>: ${fact.description}</p>
-            <p><strong>Significance</strong>: ${fact.significance}</p>
-            ${fact.controversy ? `<p><strong>Controversy</strong>: ${fact.controversy}</p>` : ''}
-            <div style="clear: both;"></div>`;
-  }
+  // Optionally: show enter/hotkey hints, help/instructions popup on ?
+  // (could enhance using the Ultra-Iceberg quicktips modal style)
 });
