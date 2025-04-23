@@ -1,5 +1,3 @@
-document.addEventListener('DOMContentLoaded', () => {
-  alert("Introducing ICEBERG MAKER 2.0, the latest iteration of our iceberg creation tool. Now, you can effortlessly create and download fully functional webpages to upload to your own server to showcase your favorite icebergs.");
 
   const IMAGE_API_URL = 'https://image.pollinations.ai/prompt/';
   const categoryInput = document.getElementById('categoryInput');
