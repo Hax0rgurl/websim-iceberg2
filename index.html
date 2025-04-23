@@ -1,29 +1,12 @@
 <html lang="en">
 <head>
-  <base href=".">
   <meta charset="UTF-8">
-  <title>ICEBERG MAKER 2.0</title>
+  <link href="https://fonts.googleapis.com/css?family=Cinzel&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&display=swap" rel="stylesheet">
+  <title>Iceberg 2.0</title>
   <link rel="stylesheet" href="styles.css">
   <style>
-    /* Required CSS variables */
-    @property --angle-1 {
-      syntax: "<angle>";
-      inherits: false;
-      initial-value: -75deg;
-    }
-
-    @property --angle-2 {
-      syntax: "<angle>";
-      inherits: false;
-      initial-value: -45deg;
-    }
-
-    :root {
-      --global--size: clamp(1rem, 2vw, 2rem);
-      --anim--hover-time: 400ms;
-      --anim--hover-ease: cubic-bezier(0.25, 1, 0.5, 1);
-    }
-
     body {
       margin: 0;
       padding: 0;
@@ -64,32 +47,53 @@
       align-items: center;
       margin: 20px 0
     }
-    .button-group input[type="text"], .action-button {
+    .button-group input[type="text"] {
       height: 40px
     }
-    .button-group input[type="text"] {
-      padding: 0 10px;
-      border-radius: 5px;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
-    }
-    .progress-bar {
+    #progress-bar-container {
       width: 100%;
-      background: rgba(255, 255, 255, 0.2);
-      border-radius: 5px;
+      height: 20px;
+      margin: 10px auto;
+      position: relative;
+      border-radius: 10px;
       overflow: hidden;
-      height: 10px;
-      margin: 10px 0;
-      position: relative
+    }
+    .progress-bar-child {
+      width: 100%;
+      height: 100%;
     }
     .progress {
-      width: 0%;
-      height: 100%;
-      background: linear-gradient(90deg, #ff0000, #ff9900, #33cc33, #00ccff, #9933ff);
-      background-size: 300% 300%;
-      animation: rainbowShimmer 2s linear infinite;
-      transition: width 0.3s
+      color: white;
+      text-align: center;
+      line-height: 20px;
+      font-size: 12px;
+      font-family: "Inter", "Segoe UI";
+      animation-direction: reverse;
+      background: #e5405e;
+      background: -moz-linear-gradient(left, #e5405e 0%, #ffdb3a 25%, #3fffa2 50%, #3fffa2 50%, #1a9be0 73%, #ba68ed 100%);
+      background: -webkit-linear-gradient(left, #e5405e 0%, #ffdb3a 25%, #3fffa2 50%, #3fffa2 50%, #1a9be0 73%, #ba68ed 100%);
+      background: linear-gradient(to right, #e5405e 0%, #ffdb3a 25%, #3fffa2 50%, #3fffa2 50%, #1a9be0 73%, #ba68ed 100%);
+    }
+    .shrinker {
+      background-color: rgba(0, 0, 0, 0.7);
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 100%;
+    }
+    .timelapse {
+      animation-name: timelapse;
+      animation-fill-mode: forwards;
+      animation-duration: 5s;
+      animation-timing-function: cubic-bezier(.86, .05, .4, .96);
+    }
+    @keyframes timelapse {
+      0% {
+        width: 100%;
+      }
+      100% {
+        width: 0%;
+      }
     }
     .iceberg-chart {
       margin: 50px auto;
@@ -161,263 +165,6 @@
     p {
       color: #fff
     }
-
-    /* Button Wrap Container */
-    .button-wrap {
-      position: relative;
-      z-index: 2;
-      border-radius: 999vw;
-      background: transparent;
-      pointer-events: none;
-      transition: all var(--anim--hover-time) var(--anim--hover-ease);
-    }
-
-    /* Button Shadow Container */
-    .button-shadow {
-      --shadow-cuttoff-fix: 2em;
-      position: absolute;
-      width: calc(100% + var(--shadow-cuttoff-fix));
-      height: calc(100% + var(--shadow-cuttoff-fix));
-      top: calc(0% - var(--shadow-cuttoff-fix) / 2);
-      left: calc(0% - var(--shadow-cuttoff-fix) / 2);
-      filter: blur(clamp(2px, 0.125em, 12px));
-      -webkit-filter: blur(clamp(2px, 0.125em, 12px));
-      -moz-filter: blur(clamp(2px, 0.125em, 12px));
-      -ms-filter: blur(clamp(2px, 0.125em, 12px));
-      overflow: visible;
-      pointer-events: none;
-    }
-
-    /* Shadow */
-    .button-shadow::after {
-      content: "";
-      position: absolute;
-      z-index: 0;
-      inset: 0;
-      border-radius: 999vw;
-      background: linear-gradient(180deg, rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.1));
-      width: calc(100% - var(--shadow-cuttoff-fix) - 0.25em);
-      height: calc(100% - var(--shadow-cuttoff-fix) - 0.25em);
-      top: calc(var(--shadow-cuttoff-fix) - 0.5em);
-      left: calc(var(--shadow-cuttoff-fix) - 0.875em);
-      padding: 0.125em;
-      box-sizing: border-box;
-      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-      mask-composite: exclude;
-      transition: all var(--anim--hover-time) var(--anim--hover-ease);
-      overflow: visible;
-      opacity: 1;
-    }
-
-    /* Button Base Styles */
-    button {
-      /* Basic Styling */
-      --border-width: clamp(1px, 0.0625em, 4px);
-      all: unset;
-      cursor: pointer;
-      position: relative;
-      -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
-      pointer-events: auto;
-      z-index: 3;
-      background: linear-gradient(
-        -75deg,
-        rgba(255, 255, 255, 0.05),
-        rgba(255, 255, 255, 0.2),
-        rgba(255, 255, 255, 0.05)
-      );
-      border-radius: 999vw;
-      box-shadow: inset 0 0.125em 0.125em rgba(0, 0, 0, 0.05),
-        inset 0 -0.125em 0.125em rgba(255, 255, 255, 0.5),
-        0 0.25em 0.125em -0.125em rgba(0, 0, 0, 0.2),
-        0 0 0.1em 0.25em inset rgba(255, 255, 255, 0.2),
-        0 0 0 0 rgba(255, 255, 255, 1);
-      backdrop-filter: blur(clamp(1px, 0.125em, 4px));
-      -webkit-backdrop-filter: blur(clamp(1px, 0.125em, 4px));
-      -moz-backdrop-filter: blur(clamp(1px, 0.125em, 4px));
-      -ms-backdrop-filter: blur(clamp(1px, 0.125em, 4px));
-      transition: all var(--anim--hover-time) var(--anim--hover-ease);
-    }
-
-    button:hover {
-      transform: scale(0.975);
-      backdrop-filter: blur(0.01em);
-      -webkit-backdrop-filter: blur(0.01em);
-      -moz-backdrop-filter: blur(0.01em);
-      -ms-backdrop-filter: blur(0.01em);
-      box-shadow: inset 0 0.125em 0.125em rgba(0, 0, 0, 0.05),
-        inset 0 -0.125em 0.125em rgba(255, 255, 255, 0.5),
-        0 0.15em 0.05em -0.1em rgba(0, 0, 0, 0.25),
-        0 0 0.05em 0.1em inset rgba(255, 255, 255, 0.5),
-        0 0 0 0 rgba(255, 255, 255, 1);
-    }
-
-    /* Button Text */
-    button span {
-      position: relative;
-      display: block;
-      user-select: none;
-      -webkit-user-select: none;
-      -moz-user-select: none;
-      -ms-user-select: none;
-      font-family: "Inter", sans-serif;
-      letter-spacing: -0.05em;
-      font-weight: 500;
-      font-size: 1em;
-      color: rgba(255, 255, 255, 0.9);
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-      text-shadow: 0em 0.25em 0.05em rgba(0, 0, 0, 0.1);
-      transition: all var(--anim--hover-time) var(--anim--hover-ease);
-      padding-inline: 1.5em;
-      padding-block: 0.875em;
-    }
-
-    button:hover span {
-      text-shadow: 0.025em 0.025em 0.025em rgba(0, 0, 0, 0.12);
-    }
-
-    /* Text Shine Effect */
-    button span::after {
-      content: "";
-      display: block;
-      position: absolute;
-      z-index: 1;
-      width: calc(100% - var(--border-width));
-      height: calc(100% - var(--border-width));
-      top: calc(0% + var(--border-width) / 2);
-      left: calc(0% + var(--border-width) / 2);
-      box-sizing: border-box;
-      border-radius: 999vw;
-      overflow: clip;
-      background: linear-gradient(
-        var(--angle-2),
-        rgba(255, 255, 255, 0) 0%,
-        rgba(255, 255, 255, 0.5) 40% 50%,
-        rgba(255, 255, 255, 0) 55%
-      );
-      z-index: 3;
-      mix-blend-mode: screen;
-      pointer-events: none;
-      background-size: 200% 200%;
-      background-position: 0% 50%;
-      background-repeat: no-repeat;
-      transition: background-position calc(var(--anim--hover-time) * 1.25)
-          var(--anim--hover-ease),
-        --angle-2 calc(var(--anim--hover-time) * 1.25) var(--anim--hover-ease);
-    }
-
-    button:hover span::after {
-      background-position: 25% 50%;
-    }
-
-    button:active span::after {
-      background-position: 50% 15%;
-      --angle-2: -15deg;
-    }
-
-    /* Touch Devices */
-    @media (hover: none) and (pointer: coarse) {
-      button span::after,
-      button:active span::after {
-        --angle-2: -45deg;
-      }
-    }
-
-    /* Button Outline */
-    button::after {
-      content: "";
-      position: absolute;
-      z-index: 1;
-      inset: 0;
-      border-radius: 999vw;
-      width: calc(100% + var(--border-width));
-      height: calc(100% + var(--border-width));
-      top: calc(0% - var(--border-width) / 2);
-      left: calc(0% - var(--border-width) / 2);
-      padding: var(--border-width);
-      box-sizing: border-box;
-      background: conic-gradient(
-          from var(--angle-1) at 50% 50%,
-          rgba(0, 0, 0, 0.5),
-          rgba(0, 0, 0, 0) 5% 40%,
-          rgba(0, 0, 0, 0.5) 50%,
-          rgba(0, 0, 0, 0) 60% 95%,
-          rgba(0, 0, 0, 0.5)
-        ),
-        linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5));
-      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-      mask-composite: exclude;
-      transition: all var(--anim--hover-time) var(--anim--hover-ease),
-        --angle-1 500ms ease;
-      box-shadow: inset 0 0 0 calc(var(--border-width) / 2) rgba(255, 255, 255, 0.5);
-    }
-
-    button:hover::after {
-      --angle-1: -125deg;
-    }
-
-    button:active::after {
-      --angle-1: -75deg;
-    }
-
-    @media (hover: none) and (pointer: coarse) {
-      button::after,
-      button:hover::after,
-      button:active::after {
-        --angle-1: -75deg;
-      }
-    }
-
-    /* Shadow Hover */
-    .button-wrap:has(button:hover) .button-shadow {
-      filter: blur(clamp(2px, 0.0625em, 6px));
-      -webkit-filter: blur(clamp(2px, 0.0625em, 6px));
-      -moz-filter: blur(clamp(2px, 0.0625em, 6px));
-      -ms-filter: blur(clamp(2px, 0.0625em, 6px));
-      transition: filter var(--anim--hover-time) var(--anim--hover-ease);
-    }
-
-    .button-wrap:has(button:hover) .button-shadow::after {
-      top: calc(var(--shadow-cuttoff-fix) - 0.875em);
-      opacity: 1;
-    }
-    
-    /* Rotation */
-    .button-wrap:has(button:active) {
-      transform: rotate3d(1, 0, 0, 25deg);
-    }
-
-    .button-wrap:has(button:active) button {
-      box-shadow: inset 0 0.125em 0.125em rgba(0, 0, 0, 0.05),
-        inset 0 -0.125em 0.125em rgba(255, 255, 255, 0.5),
-        0 0.125em 0.125em -0.125em rgba(0, 0, 0, 0.2),
-        0 0 0.1em 0.25em inset rgba(255, 255, 255, 0.2),
-        0 0.225em 0.05em 0 rgba(0, 0, 0, 0.05),
-        0 0.25em 0 0 rgba(255, 255, 255, 0.75),
-        inset 0 0.25em 0.05em 0 rgba(0, 0, 0, 0.15);
-    }
-
-    .button-wrap:has(button:active) .button-shadow {
-      filter: blur(clamp(2px, 0.125em, 12px));
-      -webkit-filter: blur(clamp(2px, 0.125em, 12px));
-      -moz-filter: blur(clamp(2px, 0.125em, 12px));
-      -ms-filter: blur(clamp(2px, 0.125em, 12px));
-    }
-
-    .button-wrap:has(button:active) .button-shadow::after {
-      top: calc(var(--shadow-cuttoff-fix) - 0.5em);
-      opacity: 0.75;
-    }
-
-    .button-wrap:has(button:active) span {
-      text-shadow: 0.025em 0.25em 0.05em rgba(0, 0, 0, 0.12);
-    }
-
-    /* Generating state */
-    button.generating span {
-      font-weight: bold;
-    }
-    
     @keyframes rainbowShimmer {
       0% {
         background-position: 0% 50%
@@ -447,9 +194,19 @@
   </style>
 </head>
 <body>
+  <div id="games-nav" class="games-nav">
+    <div class="games-trigger">see my other games</div>
+    <div class="games-dropdown">
+      <a href="https://ringcamhorror.on.websim.com/" target="_blank">Ringcam Horror</a>
+      <a href="https://runforestrun.on.websim.com/" target="_blank">Run Forest Run</a>
+      <a href="https://iceberg.on.websim.com/" target="_blank">Iceberg 2.0</a>
+      <a href="https://cyberpunk.on.websim.com" target="_blank">Cyberpunk</a>
+      <a href="https://asciivid.on.websim.com" target="_blank">ASCII Vid</a>
+    </div>
+  </div>
   <div class="overlay"></div>
   <div class="container">
-    <h1>ICEBERG MAKER 2.0</h1>
+    <h1>Iceberg 2.0</h1>
     <p>Customize your iceberg chart:</p>
     <div class="controls">
       <div class="topic-selector">
@@ -458,11 +215,12 @@
           <option value="custom">Custom</option>
           <option value="mystery">Mystery</option>
           <option value="danger">Danger</option>
+          <option value="fiction">Fiction</option>
         </select>
       </div>
       <div class="level-selector">
         <label>Number of Levels:</label>
-        <input type="number" id="levelCount" min="3" max="7" value="5">
+        <input type="number" id="levelCount" min="3" max="20" value="5">
       </div>
     </div>
     <div class="button-group">
@@ -479,16 +237,33 @@
         </button>
         <div class="button-shadow"></div>
       </div>
+      <div class="button-wrap">
+        <button id="donateBtn">
+          <span>Donate Credits</span>
+        </button>
+        <div class="button-shadow"></div>
+      </div>
     </div>
-    <div id="progressBarContainer" class="progress-bar">
-      <div id="progressBar" class="progress"></div>
+    
+    <!-- Updated progress bar -->
+    <div id="progress-bar-container">
+      <div class="progress-bar-child progress"></div>
+      <div id="progressBar" class="progress-bar-child shrinker"></div>
     </div>
+    
     <div id="icebergChart" class="iceberg-chart"></div>
     <pre id="researchText" style="display:none;"></pre>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.6.0/jszip.min.js"></script>
-  <script src="scripts.js"></script>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "jszip": "https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm"
+    }
+  }
+  </script>
+  <script type="module" src="scripts.js"></script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
 </body>
 </html>
