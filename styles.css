@@ -1,7 +1,8 @@
-/* Mysterious dark gradient background */
+/* Existing styles */
 body {
   margin: 0;
   padding: 0;
+  /* Mysterious dark gradient background */
   background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
   font-family: 'Cinzel', serif;
   color: #e0e0f8;
@@ -10,6 +11,7 @@ body {
 }
 
 .overlay {
+  /* Dark purple-tinted overlay */
   background: rgba(10, 0, 20, 0.7);
   position: fixed;
   top: 0;
@@ -23,12 +25,14 @@ body {
   position: relative;
   z-index: 2;
   padding: 50px 20px;
+  /* Subtle drop shadow for an otherworldly aura */
   box-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
 }
 
 h1 {
   font-size: 48px;
   margin-bottom: 10px;
+  /* Glowy, mysterious text shadow */
   text-shadow: 0 0 10px rgba(200,200,255,0.8);
   color: #dcdcff;
 }
@@ -55,117 +59,89 @@ p {
   color: #fff;
 }
 
-/* ---- Real Button Styles (from Ultra-Iceberg-Maker, reliable & pure CSS, no advanced selectors) ---- */
+/* Ultra-Muse/Ultra-Iceberg Neon Gradient Button Styles */
 .button-wrap {
   position: relative;
-  display: inline-block;
-  border-radius: 32px;
-  pointer-events: none;
-  margin: 0 4px;
-  /* ensure inline for spacing */
-}
-.button-shadow {
-  position: absolute;
-  width: 110%;
-  height: 110%;
-  top: -5%;
-  left: -5%;
-  filter: blur(8px);
-  z-index: 1;
-  pointer-events: none;
-}
-.button-shadow::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 32px;
-  background: linear-gradient(180deg,rgba(89,42,126,0.4),rgba(255,255,255,0.1));
-  width: 100%;
-  height: 100%;
-  opacity: 0.9;
-}
-
-button.action-button {
-  position: relative;
   z-index: 2;
-  border: none;
-  border-radius: 32px;
-  padding: 0 2.2em;
-  min-width: 120px;
-  height: 40px;
-  font-size: 18px;
-  color: #fff;
-  background: linear-gradient(90deg,#14082d 0%, #344282 100%);
-  box-shadow: 0 3px 14px rgba(80,40,220,0.15), 0 1.5px 8px rgba(30,20,50,0.2) inset;
-  font-family: 'Inter', Arial, sans-serif;
-  font-weight: 600;
-  transition: background 0.21s, box-shadow 0.19s, transform 0.17s;
-  cursor: pointer;
-  overflow: hidden;
-  outline: none;
-}
-button.action-button span {
-  z-index: 10;
-  position: relative;
+  border-radius: 999vw;
+  background: transparent;
+  pointer-events: none;
   display: inline-block;
-  transition: filter 0.16s;
-  filter: drop-shadow(0 1px 0 #0004);
-  letter-spacing: 0.01em;
+  margin: 0 4px;
+}
+
+/* Button Shadow Container */
+.button-shadow {
+  --shadow-cutoff-fix: 2em;
+  position: absolute;
+  width: calc(100% + var(--shadow-cutoff-fix));
+  height: calc(100% + var(--shadow-cutoff-fix));
+  top: calc(0% - var(--shadow-cutoff-fix) / 2);
+  left: calc(0% - var(--shadow-cutoff-fix) / 2);
+  filter: blur(10px);
   pointer-events: none;
 }
 
-button.action-button::after {
-  /* Fancy animated shine */
+.button-shadow::after {
   content: "";
   position: absolute;
-  left: -40%;
-  top: 0;
-  width: 80%;
+  inset: 0;
+  border-radius: 999vw;
+  background: linear-gradient(180deg, rgba(48,0,96,0.2), rgba(70,30,190,0.08));
+  width: 100%;
   height: 100%;
-  background: linear-gradient(105deg,rgba(255,255,255,0.14) 0%,rgba(255,255,255,0.24) 80%,rgba(255,255,255,0.01) 100%);
-  opacity: 0.75;
-  transform: skewX(-12deg);
-  transition: left 0.3s cubic-bezier(.12,.89,.43,1.58);
+  opacity: 1;
+}
+
+.action-button {
+  all: unset;
+  cursor: pointer;
+  position: relative;
+  z-index: 1;
+  padding: 0 32px;
+  font-size: 20px;
+  font-family: "Inter", sans-serif;
+  border-radius: 999vw;
+  line-height: 2.2em;
+  box-shadow: 0 3px 15px rgba(120,80,230,.05), 0 1.5px 10px rgba(25,0,78,0.13);
+  background: linear-gradient(
+    90deg,
+    #9764e2 0%, #67e7ff 100%
+  );
+  color: #fff;
+  font-weight: bold;
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s, color 0.22s;
+  outline: none;
+  border: none;
+  height: 44px;
+}
+
+.action-button:hover, .action-button:focus-visible {
+  transform: scale(1.048);
+  background: linear-gradient(110deg,#72ffea 10%, #9f8bfc 70%);
+  color: #f5f5ff;
+  box-shadow: 0 3px 28px rgba(180,70,255,0.16), 0 0.5px 10px rgba(20,70,255,0.13);
+}
+
+.action-button.generating {
+  background: linear-gradient(270deg, #fc52b0, #6fc1ff, #86fc9c, #e9bcff, #fcf67d);
+  background-size: 300% 300%;
+  animation: rainbowShimmer 2s linear infinite;
+  color: #1a1399;
+  font-weight: bold;
+}
+
+.action-button span {
+  position: relative;
+  z-index: 2;
+}
+
+button:disabled, .action-button:disabled {
+  opacity: 0.55;
   pointer-events: none;
 }
-button.action-button:hover::after {
-  left: 35%;
-}
-button.action-button:hover,
-button.action-button:focus {
-  background: linear-gradient(90deg,#24428f 0%, #6b5fc7 100%);
-  box-shadow: 0 10px 29px rgba(60,30,210,0.20), 0 2.5px 10px rgba(30,20,50,0.22) inset;
-  transform: translateY(-2px) scale(1.035);
-}
 
-button.action-button:active {
-  background: linear-gradient(100deg, #33306b 0%, #653fbc 100%);
-  transform: translateY(0.5px) scale(0.98);
-  box-shadow: 0 2px 7px rgba(90,60,200,0.13), 0 1.2px 8px rgba(30,20,50,0.23) inset;
-}
-
-button.action-button.generating,
-button.action-button.generating:hover {
-  background: linear-gradient(90deg,#ff0000,#ff9900,#33cc33,#00ccff,#9933ff);
-  background-size: 300% 300%;
-  animation: rainbowShimmer 2.1s linear infinite;
-  color: #222cff;
-  font-weight: bold;
-  text-shadow: 0 1px 6px #fff6;
-}
-
-button:disabled,
-button.action-button:disabled {
-  opacity: 0.55;
-  transform: none;
-  cursor: not-allowed;
-}
-button:disabled:hover::after,
-button.action-button:disabled:hover::after {
-  left: -40%;
-  /* No shine if disabled */
-}
-
+/* for compatibility in the iceberg-chart */
 @keyframes rainbowShimmer {
   0% {
     background-position: 0% 50%;
@@ -175,7 +151,119 @@ button.action-button:disabled:hover::after {
   }
 }
 
-/* --- Rest of iceberg/page layout styles --- */
+/* Enhanced Gallery Styles */
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-top: 20px;
+}
+
+@media (max-width: 1200px) {
+  .gallery-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .gallery-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.gallery-item {
+  background: rgba(40, 20, 50, 0.5);
+  border-radius: 10px;
+  padding: 15px;
+  transition: transform 0.3s, box-shadow 0.3s;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.gallery-item:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.gallery-img {
+  width: 100%;
+  height: 180px;
+  overflow: hidden;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.gallery-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s;
+}
+
+.gallery-item:hover .gallery-img img {
+  transform: scale(1.05);
+}
+
+.gallery-title {
+  font-size: 18px;
+  margin-bottom: 10px;
+  color: #dcdcff;
+}
+
+.gallery-description {
+  font-size: 14px;
+  color: #ccccee;
+  margin-bottom: 10px;
+  flex-grow: 1;
+}
+
+.gallery-info {
+  font-size: 14px;
+  margin-bottom: 5px;
+  color: #bbb;
+}
+
+.gallery-username {
+  font-style: italic;
+  color: #a9a9ff;
+}
+
+.like-button {
+  background: none;
+  border: none;
+  color: #fff;
+  cursor: pointer;
+  font-size: 18px;
+  padding: 5px;
+  transition: transform 0.2s;
+}
+
+.like-button:hover {
+  transform: scale(1.2);
+}
+
+.like-button.liked {
+  color: #ff6b6b;
+}
+
+.like-count {
+  font-size: 14px;
+  color: #ddd;
+}
+
+.no-items-message {
+  text-align: center;
+  padding: 20px;
+  color: #aaa;
+  grid-column: 1 / -1;
+}
+
+/* Remaining original styles */
 .progress-bar {
   width: 100%;
   background: rgba(255,255,255,0.1);
@@ -183,7 +271,7 @@ button.action-button:disabled:hover::after {
   overflow: hidden;
   height: 10px;
   margin: 10px 0;
-  position: relative;
+  position: relative
 }
 
 .progress {
@@ -192,14 +280,14 @@ button.action-button:disabled:hover::after {
   background: linear-gradient(90deg, #ff0000, #ff9900, #33cc33, #00ccff, #9933ff);
   background-size: 300% 300%;
   animation: rainbowShimmer 2s linear infinite;
-  transition: width 0.3s;
+  transition: width 0.3s
 }
 
 .iceberg-chart {
   margin: 50px auto;
   width: 90%;
   max-width: 800px;
-  text-align: left;
+  text-align: left
 }
 
 .level {
@@ -208,6 +296,7 @@ button.action-button:disabled:hover::after {
   animation: slideOpen 0.8s ease-out forwards;
   padding: 15px;
   border-radius: 8px;
+  /* Dark semi-transparent background for levels */
   background: rgba(20, 10, 30, 0.7);
   border: 1px solid rgba(255,255,255,0.1);
 }
@@ -268,6 +357,7 @@ button.action-button:disabled:hover::after {
   margin-bottom: 15px;
 }
 
+/* Quick Mode Toggle Styling */
 .quick-mode-toggle {
   position: absolute;
   top: 10px;
@@ -283,6 +373,24 @@ button.action-button:disabled:hover::after {
 
 .quick-mode-toggle input[type="checkbox"] {
   margin-right: 5px;
+}
+
+@keyframes rainbowShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes mysticShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
 }
 
 @keyframes slideOpen {
@@ -303,4 +411,63 @@ button.action-button:disabled:hover::after {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* Gallery related styles */
+.gallery-controls {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  margin: 20px 0;
+}
+
+/* Modal styles */
+.modal {
+  display: none;
+  position: fixed;
+  z-index: 10;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.8);
+  overflow-y: auto;
+}
+
+.modal-content {
+  max-height: 90vh;
+  overflow-y: auto;
+  background: rgba(20, 10, 30, 0.9);
+  margin: 5% auto;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  width: 90%;
+  max-width: 1000px;
+  border-radius: 10px;
+  box-shadow: 0 0 15px rgba(100, 50, 255, 0.4);
+  color: #fff;
+  position: relative;
+}
+
+.close-button {
+  color: #aaa;
+  float: right;
+  font-size: 28px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.close-button:hover,
+.close-button:focus {
+  color: #fff;
+  text-decoration: none;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button:disabled:hover {
+  transform: none;
 }
