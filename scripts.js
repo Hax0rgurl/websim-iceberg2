@@ -2,7 +2,8 @@ const IMAGE_API_URL = 'https://image.pollinations.ai/prompt/';
 const categoryInput = document.getElementById('categoryInput');
 const generateBtn = document.getElementById('generateBtn');
 const downloadBtn = document.getElementById('downloadBtn');
-const progressBar = document.getElementById('progressBar');
+const progressBar = document.querySelector('.progress');
+const shrinker = document.querySelector('.shrinker');
 const icebergChart = document.getElementById('icebergChart');
 const topicType = document.getElementById('topicType');
 const levelCount = document.getElementById('levelCount');
@@ -447,14 +448,28 @@ function toggleButtonState(button, isLoading, text) {
   button.classList.toggle('generating', isLoading);
   button.textContent = text;
 }
-function resetProgress() { setProgress(0); }
-function setProgress(perc) { progressBar.style.width = `${perc}%`; }
+
+function resetProgress() { 
+  setProgress(0);
+  // Reset the shrinking animation
+  shrinker.classList.remove('timelapse');
+  setTimeout(function() {
+    shrinker.classList.add('timelapse');
+  }, 500);
+}
+
+function setProgress(perc) { 
+  progressBar.style.width = `${perc}%`; 
+}
+
 function sanitizeFilename(name) { return (name || '').replace(/[^a-z0-9_\-]/gi, '_').replace(/_+/g, '_').replace(/^_+|_+$/g, '').toLowerCase() || 'iceberg'; }
+
 function stripHTML(html) {
   const div = document.createElement('div');
   div.innerHTML = html;
   return div.textContent || div.innerText || '';
 }
+
 function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -466,6 +481,3 @@ function triggerDownload(blob, filename) {
 
 // UI startup improvement: focus the input box if it's empty (from Muse)
 if (!categoryInput.value) setTimeout(()=>categoryInput.focus(), 350);
-
-// Optionally: show enter/hotkey hints, help/instructions popup on ?
-// (could enhance using the Ultra-Iceberg quicktips modal style)
