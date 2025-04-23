@@ -2,8 +2,8 @@ const IMAGE_API_URL = 'https://image.pollinations.ai/prompt/';
 const categoryInput = document.getElementById('categoryInput');
 const generateBtn = document.getElementById('generateBtn');
 const downloadBtn = document.getElementById('downloadBtn');
-const progressBar = document.querySelector('.progress');
-const shrinker = document.querySelector('.shrinker');
+const progressBar = document.querySelector('.progress-bar-child.progress');
+const shrinkerBar = document.querySelector('.progress-bar-child.shrinker');
 const icebergChart = document.getElementById('icebergChart');
 const topicType = document.getElementById('topicType');
 const levelCount = document.getElementById('levelCount');
@@ -228,6 +228,9 @@ async function generateIceberg(topic) {
 }
 
 async function fetchIcebergData(topic, type, levels) {
+  // Reset the progress animation
+  restartAnimation();
+  
   const response = await fetch('/api/ai_completion', {
     method: 'POST',
     headers: {'Content-Type': 'application/json','Accept': 'application/json'},
@@ -343,6 +346,8 @@ async function downloadAllResearch() {
   }
   toggleButtonState(downloadBtn, true, 'Downloading...');
   resetProgress();
+  restartAnimation(); // Restart the animation for download process
+  
   try {
     const zip = new JSZip();
     const imgFolder = zip.folder('images');
@@ -449,27 +454,30 @@ function toggleButtonState(button, isLoading, text) {
   button.textContent = text;
 }
 
+// New progress bar management
 function resetProgress() { 
   setProgress(0);
-  // Reset the shrinking animation
-  shrinker.classList.remove('timelapse');
-  setTimeout(function() {
-    shrinker.classList.add('timelapse');
-  }, 500);
+  restartAnimation();
 }
 
 function setProgress(perc) { 
   progressBar.style.width = `${perc}%`; 
 }
 
-function sanitizeFilename(name) { return (name || '').replace(/[^a-z0-9_\-]/gi, '_').replace(/_+/g, '_').replace(/^_+|_+$/g, '').toLowerCase() || 'iceberg'; }
+function restartAnimation() {
+  // Exactly as the jQuery code does
+  shrinkerBar.classList.remove('timelapse');
+  setTimeout(function() {
+    shrinkerBar.classList.add('timelapse');
+  }, 500);
+}
 
+function sanitizeFilename(name) { return (name || '').replace(/[^a-z0-9_\-]/gi, '_').replace(/_+/g, '_').replace(/^_+|_+$/g, '').toLowerCase() || 'iceberg'; }
 function stripHTML(html) {
   const div = document.createElement('div');
   div.innerHTML = html;
   return div.textContent || div.innerText || '';
 }
-
 function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

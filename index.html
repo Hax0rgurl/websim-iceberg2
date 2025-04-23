@@ -1,3 +1,4 @@
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <base href=".">
@@ -75,42 +76,47 @@
       color: #fff;
     }
     
+    /* New Progress Bar Styles */
     #progress-bar-container {
+      position: relative;
       width: 100%;
-      background: rgba(255, 255, 255, 0.1);
+      height: 10px;
+      background: rgba(255, 255, 255, 0.2);
       border-radius: 5px;
       overflow: hidden;
-      height: 10px;
       margin: 10px 0;
-      position: relative;
     }
     
     .progress-bar-child {
       position: absolute;
-      height: 100%;
-      left: 0;
       top: 0;
+      left: 0;
+      height: 100%;
+      border-radius: 5px;
     }
     
     .progress {
-      width: 0%;
       background: linear-gradient(90deg, #ff0000, #ff9900, #33cc33, #00ccff, #9933ff);
       background-size: 300% 300%;
       animation: rainbowShimmer 2s linear infinite;
+      width: 0%;
       transition: width 0.3s;
       z-index: 2;
     }
     
     .shrinker {
       width: 100%;
-      background-color: rgba(0,0,0,0.3);
-      transform-origin: right;
+      background-color: rgba(255, 255, 255, 0.2);
       z-index: 1;
     }
     
     .timelapse {
-      transition: transform 30s linear;
-      transform: scaleX(0);
+      animation: shrink 30s linear forwards;
+    }
+    
+    @keyframes shrink {
+      0% { width: 100%; }
+      100% { width: 0%; }
     }
     
     .iceberg-chart {
@@ -502,10 +508,13 @@
         <div class="button-shadow"></div>
       </div>
     </div>
+    
+    <!-- New Progress Bar Implementation -->
     <div id="progress-bar-container">
       <div class="progress-bar-child progress"></div>
       <div class="progress-bar-child shrinker timelapse"></div>
     </div>
+    
     <div id="icebergChart" class="iceberg-chart"></div>
     <pre id="researchText" style="display:none;"></pre>
   </div>
