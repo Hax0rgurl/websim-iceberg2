@@ -387,6 +387,12 @@ button.generating span {
   margin-bottom: 10px;
   text-decoration: underline;
   text-shadow: 1px 1px 5px rgba(0,0,0,0.7);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.level-title:hover {
+  color: #a0a0ff;
 }
 
 .entries {

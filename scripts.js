@@ -308,6 +308,9 @@ function displayIceberg(levels, type) {
     const titleEl = document.createElement('h2');
     titleEl.className = 'level-title';
     titleEl.textContent = `Level ${level.depth} - ${getLevelTitle(level.depth, type)}`;
+    titleEl.tabIndex = 0; // accessibility
+    titleEl.addEventListener('click', () => toggleAllPanelsInLevel(levelDiv));
+    titleEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') titleEl.click(); });
     levelDiv.appendChild(titleEl);
 
     const entriesList = document.createElement('ul');
@@ -318,7 +321,7 @@ function displayIceberg(levels, type) {
       li.tabIndex = 0; // accessibility
       li.textContent = fact.name;
       li.style.animationDelay = `${(i * 0.12)}s`;
-      li.addEventListener('click', () => toggleFactPanel(fact, li));
+      li.addEventListener('click', () => toggleAllPanelsInLevel(levelDiv));
       li.addEventListener('keydown', (e) => { if (e.key === 'Enter') li.click(); });
       entriesList.appendChild(li);
     });
@@ -328,22 +331,42 @@ function displayIceberg(levels, type) {
   });
 }
 
-function toggleFactPanel(fact, element) {
-  // UltraMuse/UltraIceberg: close any open, open the new, so only one per column/level
-  const parentUL = element.parentNode;
-  Array.from(parentUL.children).forEach(li => {
+function toggleAllPanelsInLevel(levelDiv) {
+  const entriesList = levelDiv.querySelector('.entries');
+  const listItems = entriesList.querySelectorAll('li');
+  
+  // Check if any panel is currently active
+  let hasActivePanel = false;
+  listItems.forEach(li => {
     const panel = li.nextElementSibling;
-    if (panel && panel.classList.contains('panel-content')) panel.classList.remove('active');
+    if (panel && panel.classList.contains('panel-content') && panel.classList.contains('active')) {
+      hasActivePanel = true;
+    }
   });
 
-  if (element.nextElementSibling && element.nextElementSibling.classList.contains('panel-content')) {
-    element.nextElementSibling.classList.toggle('active');
-    return;
+  // If any panel is active, close all. Otherwise, open all
+  const shouldOpen = !hasActivePanel;
+  
+  // Remove any existing panels
+  const existingPanels = entriesList.querySelectorAll('.panel-content');
+  existingPanels.forEach(panel => panel.remove());
+  
+  // Get level data to create panels for each fact
+  const levelDepth = levelDiv.getAttribute('data-depth');
+  const levelData = icebergData.find(l => l.depth == levelDepth);
+
+  if (shouldOpen && levelData) {
+    // Create and add panels for all items
+    listItems.forEach((li, index) => {
+      if (index < levelData.facts.length) {
+        const fact = levelData.facts[index];
+        const panel = document.createElement('div');
+        panel.className = 'panel-content active';
+        panel.innerHTML = generateEntryContent(fact);
+        li.parentNode.insertBefore(panel, li.nextSibling);
+      }
+    });
   }
-  const panel = document.createElement('div');
-  panel.className = 'panel-content active';
-  panel.innerHTML = generateEntryContent(fact);
-  element.parentNode.insertBefore(panel, element.nextSibling);
 }
 
 function generateEntryContent(fact) {
