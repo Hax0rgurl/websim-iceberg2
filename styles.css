@@ -391,6 +391,11 @@ button.generating span {
   transform: scale(1.02);
 }
 
+/* Make sure the wrapper has enough space */
+.entries li {
+  overflow: visible;
+}
+
 .topic-selector {
   margin-bottom: 15px;
 }
@@ -435,7 +440,7 @@ button.generating span {
   margin-right: 5px;
 }
 
-/* Panel styles for fact details - updated styling */
+/* Panel styles for fact details */
 .panel-content {
   display: none;
   padding: 15px;
@@ -444,7 +449,6 @@ button.generating span {
   border-radius: 8px;
   margin: 5px 0 15px 0;
   overflow: hidden;
-  text-align: left;
 }
 
 .panel-content.active {
@@ -453,41 +457,31 @@ button.generating span {
 
 .panel-content img.float-left {
   float: left;
-  margin: 0 15px 10px 0;
+  margin: 0 20px 10px 0;
   border-radius: 5px;
   box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
   max-width: 300px;
-  width: auto;
   height: auto;
 }
 
 .panel-content h3 {
   margin-top: 0;
+  margin-bottom: 15px;
   color: #e0e0f8;
   font-size: 22px;
-  padding-top: 5px;
-  display: block;
-  overflow: hidden;
+  clear: right;
 }
 
 .panel-content p {
   margin: 10px 0;
   text-align: left;
-  overflow: hidden;
-  display: block;
-  line-height: 1.5;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
 }
 
-/* Ensure proper spacing for the paragraphs */
 .panel-content strong {
-  font-weight: bold;
-}
-
-/* Clear float properly */
-.panel-content div[style="clear: both;"] {
-  clear: both;
-  height: 0;
-  overflow: hidden;
+  color: #dcdcff;
 }
 
 /* Gallery related styles */
