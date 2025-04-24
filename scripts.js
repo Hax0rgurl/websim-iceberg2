@@ -1,4 +1,5 @@
 const IMAGE_API_URL = 'https://image.pollinations.ai/prompt/';
+const FALLBACK_API_URL = 'https://image.pollinations.ai/prompt/'; // Same service as backup
 const categoryInput = document.getElementById('categoryInput');
 const generateBtn = document.getElementById('generateBtn');
 const downloadBtn = document.getElementById('downloadBtn');
@@ -290,12 +291,43 @@ async function fetchAllImages(levels) {
   setProgress(90);
 }
 
+// Modified to add fallback functionality
 async function generateImageForFact(fact) {
-  // Based on Ultra-Iceberg: allow imagePrompt override, fallback etc.
   const seed = Math.floor(Math.random() * 1000000);
   const prompt = encodeURIComponent(fact.imagePrompt || fact.name);
-  let imageUrl = `${IMAGE_API_URL}${prompt}?nologo=true&seed=${seed}&width=300&height=300`;
-  fact.imageURL = imageUrl;
+  
+  // First attempt with primary API
+  try {
+    const imageUrl = `${IMAGE_API_URL}${prompt}?nologo=true&seed=${seed}&width=300&height=300`;
+    
+    // Test if the image is available
+    const response = await fetch(imageUrl, { method: 'HEAD', timeout: 5000 });
+    
+    if (response.ok) {
+      fact.imageURL = imageUrl;
+      return;
+    }
+    throw new Error("Primary image generation failed");
+  } catch (primaryError) {
+    console.warn("Primary image generation attempt failed, trying fallback...", primaryError);
+    
+    // Fallback with alternative seed or parameters
+    try {
+      const fallbackSeed = Math.floor(Math.random() * 1000000) + 500000; // Different seed
+      const fallbackUrl = `${FALLBACK_API_URL}${prompt}?nologo=true&seed=${fallbackSeed}&width=300&height=300`;
+      
+      // Simple check to avoid same URL
+      if (fallbackUrl === fact.imageURL) {
+        fallbackUrl = `${FALLBACK_API_URL}${prompt}?nologo=true&seed=${fallbackSeed + 1}&width=300&height=300`;
+      }
+      
+      fact.imageURL = fallbackUrl;
+    } catch (fallbackError) {
+      console.error("All image generation attempts failed:", fallbackError);
+      // Use a default/placeholder image if everything fails
+      fact.imageURL = `${IMAGE_API_URL}placeholder%20image%20for%20iceberg%20chart?nologo=true&seed=12345&width=300&height=300`;
+    }
+  }
 }
 
 function displayIceberg(levels, type) {
@@ -444,13 +476,51 @@ async function downloadAllResearch() {
   }
 }
 
+// Modified to add error handling and fallback
 async function addImageToZip(imgFolder, fact) {
-  try {
-    const response = await fetch(fact.imageURL);
-    const blob = await response.blob();
-    imgFolder.file(`${sanitizeFilename(fact.name)}.jpg`, blob);
-  } catch (error) {
-    console.error(`Error downloading image for "${fact.name}":`, error);
+  const maxRetries = 3;
+  
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      const response = await fetch(fact.imageURL);
+      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      
+      const blob = await response.blob();
+      imgFolder.file(`${sanitizeFilename(fact.name)}.jpg`, blob);
+      return; // Success, exit function
+    } catch (error) {
+      console.warn(`Attempt ${attempt + 1} failed for "${fact.name}" image:`, error);
+      
+      if (attempt === maxRetries - 1) {
+        // Last attempt - create a basic placeholder instead
+        console.error(`All attempts failed for image "${fact.name}"`);
+        try {
+          // Generate a simple placeholder image with text
+          const canvas = document.createElement('canvas');
+          canvas.width = 300;
+          canvas.height = 300;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#303040';
+          ctx.fillRect(0, 0, 300, 300);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '16px Arial';
+          ctx.textAlign = 'center';
+          ctx.fillText('Image Unavailable', 150, 150);
+          ctx.fillText(fact.name, 150, 180);
+          canvas.toBlob(blob => {
+            imgFolder.file(`${sanitizeFilename(fact.name)}.jpg`, blob);
+          }, 'image/jpeg');
+        } catch (canvasError) {
+          console.error('Failed to create placeholder:', canvasError);
+        }
+      } else {
+        // Try with a different seed on next attempt
+        const newSeed = Math.floor(Math.random() * 1000000);
+        fact.imageURL = `${IMAGE_API_URL}${encodeURIComponent(fact.imagePrompt || fact.name)}?nologo=true&seed=${newSeed}&width=300&height=300`;
+        // Short delay before retry
+        await new Promise(r => setTimeout(r, 500));
+      }
+    }
   }
 }
 
