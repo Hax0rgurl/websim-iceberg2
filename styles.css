@@ -273,47 +273,6 @@ button:active::after {
   }
 }
 
-/* Progress bar styles */
-#progress-bar-container {
-  width: 100%;
-  height: 10px;
-  background-color: rgba(255, 255, 255, 0.1);
-  position: relative;
-  overflow: hidden;
-  border-radius: 5px;
-  margin: 10px 0;
-}
-
-.progress-bar-child {
-  position: absolute;
-  height: 100%;
-  left: 0;
-  top: 0;
-}
-
-.progress {
-  background: linear-gradient(90deg, #ff0000, #ff9900, #33cc33, #00ccff, #9933ff);
-  background-size: 300% 300%;
-  animation: rainbowShimmer 2s linear infinite;
-  width: 0%;
-  transition: width 0.3s;
-}
-
-.shrinker {
-  background-color: rgba(0, 0, 0, 0.5);
-  transform-origin: right;
-  width: 100%;
-}
-
-.timelapse {
-  animation: shrink 30s linear forwards;
-}
-
-@keyframes shrink {
-  from { transform: scaleX(1); }
-  to { transform: scaleX(0); }
-}
-
 /* Shadow Hover */
 .button-wrap:has(button:hover) .button-shadow {
   filter: blur(clamp(2px, 0.0625em, 6px));
@@ -365,6 +324,25 @@ button.generating span {
 }
 
 /* Remaining original styles */
+.progress-bar {
+  width: 100%;
+  background: rgba(255,255,255,0.1);
+  border-radius: 5px;
+  overflow: hidden;
+  height: 10px;
+  margin: 10px 0;
+  position: relative
+}
+
+.progress {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #ff0000, #ff9900, #33cc33, #00ccff, #9933ff);
+  background-size: 300% 300%;
+  animation: rainbowShimmer 2s linear infinite;
+  transition: width 0.3s
+}
+
 .iceberg-chart {
   margin: 50px auto;
   width: 90%;
@@ -411,11 +389,6 @@ button.generating span {
 .entries li:hover {
   background: rgba(40, 20, 50, 0.5);
   transform: scale(1.02);
-}
-
-/* Make sure the wrapper has enough space */
-.entries li {
-  overflow: visible;
 }
 
 .topic-selector {
@@ -471,6 +444,7 @@ button.generating span {
   border-radius: 8px;
   margin: 5px 0 15px 0;
   overflow: hidden;
+  text-align: left;
 }
 
 .panel-content.active {
@@ -479,7 +453,7 @@ button.generating span {
 
 .panel-content img.float-left {
   float: left;
-  margin: 0 20px 10px 0;
+  margin: 0 15px 10px 0;
   border-radius: 5px;
   box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
   max-width: 300px;
@@ -488,22 +462,31 @@ button.generating span {
 
 .panel-content h3 {
   margin-top: 0;
-  margin-bottom: 15px;
   color: #e0e0f8;
   font-size: 22px;
-  clear: right;
+  padding-top: 5px;
+  margin-bottom: 15px;
 }
 
 .panel-content p {
   margin: 10px 0;
   text-align: left;
-  line-height: 1.4;
+  line-height: 1.5;
   overflow-wrap: break-word;
   word-wrap: break-word;
+  hyphens: auto;
 }
 
 .panel-content strong {
-  color: #dcdcff;
+  color: #b0b0ff;
+  font-weight: bold;
+}
+
+/* Ensure the content wrapper properly clears floats */
+.panel-content::after {
+  content: "";
+  display: table;
+  clear: both;
 }
 
 /* Gallery related styles */
