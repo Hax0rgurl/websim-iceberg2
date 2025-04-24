@@ -38,7 +38,7 @@ function generateIcebergContent(icebergData, topicType) {
     const factHTML = level.facts.map(fact => {
       const imageFilename = fact.imageURL && !fact.imageURL.startsWith('https://via.placeholder.com')
           ? `images/${sanitizeFilename(fact.name)}.jpg`
-          : `https://via.placeholder.com/300?text=${encodeURIComponent(fact.name || 'Image')}`;
+          : `https://via.placeholder.com/300x300?text=${encodeURIComponent(fact.name || 'Image')}`;
       const imageAlt = fact.imagePrompt || fact.name || 'Fact image';
 
       return `
@@ -47,8 +47,8 @@ function generateIcebergContent(icebergData, topicType) {
           <div class="panel-content">
             <img src="${imageFilename}" alt="${imageAlt}" width="300" height="300" class="float-left" loading="lazy"/>
             <h3>${fact.name || 'Unnamed Fact'}</h3>
-            <p><strong>Description:</strong> ${fact.description || 'N/A'}</p>
-            <p><strong>Significance:</strong> ${fact.significance || 'N/A'}</p>
+            <p><strong>Description:</strong> ${fact.description || 'No description available.'}</p>
+            <p><strong>Significance:</strong> ${fact.significance || 'No significance noted.'}</p>
             ${fact.controversy ? `<p><strong>Controversy:</strong> ${fact.controversy}</p>` : ''}
             <div style="clear: both;"></div>
           </div>

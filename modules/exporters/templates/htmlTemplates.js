@@ -9,18 +9,15 @@ export function generateHtmlStructure(topic, icebergContentHTML, researchTextCon
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
-  <base href=".">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ultra Iceberg: ${topic}</title>
   <link rel="stylesheet" href="styles.css">
-  <!-- Include fonts directly or ensure they are available -->
   <link href="https://fonts.googleapis.com/css?family=Cinzel&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
 </head>
 <body>
-  <!-- Overlay can be optional depending on the desired effect -->
-  <!-- <div class="overlay"></div> -->
+  <div class="overlay"></div>
   <div class="container">
     <header>
       <h1>Ultra Iceberg: ${topic}</h1>
@@ -53,54 +50,61 @@ export function generateHtmlStructure(topic, icebergContentHTML, researchTextCon
   </div>
 
   <script>
-    // Simple inline script for toggling panels in the downloaded HTML
     document.addEventListener('DOMContentLoaded', function() {
-      const entries = document.querySelectorAll('.entries li');
-      entries.forEach(entry => {
-        entry.addEventListener('click', function(e) {
-          // Only toggle if the click is directly on the LI, not the panel content
-          if (e.target !== this) return;
-
-          const panel = this.querySelector('.panel-content'); // Find panel inside LI
-          if (!panel) return; // Should not happen with current structure
-
-          // Check if the panel is currently active
-          const isActive = panel.classList.contains('active');
-
-          // Close all other panels in the same level first
-           this.closest('.level').querySelectorAll('.panel-content.active').forEach(openPanel => {
-               if (openPanel !== panel) { // Don't close the one we might be opening
-                   openPanel.classList.remove('active');
-                   openPanel.style.maxHeight = '0px';
-               }
-           });
-
-          // Toggle the clicked panel
-          if (isActive) {
-              panel.classList.remove('active');
-              panel.style.maxHeight = '0px'; // Animate closing
-          } else {
-              panel.classList.add('active');
-              panel.style.maxHeight = panel.scrollHeight + 'px'; // Animate opening
-          }
+      // Handle level title clicks - toggle all panels in the level
+      const levelTitles = document.querySelectorAll('.level-title');
+      levelTitles.forEach(title => {
+        title.addEventListener('click', function() {
+          const levelDiv = this.closest('.level');
+          toggleAllPanelsInLevel(levelDiv);
         });
+      });
 
-        // Pre-close all panels on load
-        const panel = entry.querySelector('.panel-content');
-         if (panel) {
-             panel.classList.remove('active');
-             panel.style.maxHeight = '0px';
-         }
+      // Handle individual list item clicks - toggle all panels in its level 
+      const listItems = document.querySelectorAll('.entries li');
+      listItems.forEach(item => {
+        item.addEventListener('click', function() {
+          const levelDiv = this.closest('.level');
+          toggleAllPanelsInLevel(levelDiv);
+        });
+      });
+
+      // Toggle function to handle opening/closing all panels in a level
+      function toggleAllPanelsInLevel(levelDiv) {
+        if (!levelDiv) return;
+        
+        const panels = levelDiv.querySelectorAll('.panel-content');
+        const hasOpenPanels = levelDiv.querySelector('.panel-content.active');
+        
+        if (hasOpenPanels) {
+          // Close all panels
+          panels.forEach(panel => {
+            panel.classList.remove('active');
+            panel.style.maxHeight = '0px';
+          });
+        } else {
+          // Open all panels
+          panels.forEach(panel => {
+            panel.classList.add('active');
+            panel.style.maxHeight = panel.scrollHeight + 'px';
+          });
+        }
+      }
+
+      // Pre-collapse all panels on load
+      document.querySelectorAll('.panel-content').forEach(panel => {
+        panel.classList.remove('active');
+        panel.style.maxHeight = '0px';
       });
 
       // Smooth scrolling for navigation links
       document.querySelectorAll('.navigation a').forEach(anchor => {
-        anchor.addEventListener('click', function (e) {
+        anchor.addEventListener('click', function(e) {
           e.preventDefault();
           const targetId = this.getAttribute('href');
           const targetElement = document.querySelector(targetId);
           if (targetElement) {
-              targetElement.scrollIntoView({ behavior: 'smooth' });
+            targetElement.scrollIntoView({ behavior: 'smooth' });
           }
         });
       });
