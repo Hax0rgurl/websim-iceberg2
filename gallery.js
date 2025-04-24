@@ -74,12 +74,18 @@ export async function saveToGallery(topic, type, levels, icebergData, room, curr
     const savedItem = await room.collection('iceberg_charts').create(galleryItem);
     console.log("Successfully saved iceberg chart to gallery:", savedItem);
 
+    // Reload gallery data if modal is open
+    const galleryModal = document.getElementById('galleryModal');
+    if (galleryModal.style.display === 'block') {
+      loadGallery(room, currentUser);
+    }
+
     alert('Your iceberg chart has been saved to the gallery!');
 
   } catch (error) {
     console.error('Error saving to gallery:', error);
     if (error.stack) console.error(error.stack);
-    alert('Error saving to gallery: ' + error.message);
+    alert('Error saving to gallery: ' + (error.message || 'Unknown error. Data may be too large or connection issues.'));
   } finally {
     toggleButtonState(saveToGalleryBtn, false, 'Save to Gallery');
   }
@@ -120,8 +126,9 @@ async function loadGallery(room, currentUser) {
   galleryContent.innerHTML = '<p>Loading gallery...</p>';
 
   try {
+    console.log("Fetching gallery data...");
     const charts = await room.collection('iceberg_charts').getList();
-    console.log("Retrieved charts from gallery:", charts.length);
+    console.log("Retrieved charts from gallery:", charts);
 
     if (!charts || charts.length === 0) {
       galleryContent.innerHTML = '<p class="no-items-message">The gallery is empty. Create and save an iceberg to be the first!</p>';
@@ -132,7 +139,7 @@ async function loadGallery(room, currentUser) {
 
   } catch (error) {
     console.error('Error loading gallery:', error);
-    galleryContent.innerHTML = '<p class="no-items-message">Error loading gallery. Please check the console or try again later.</p>';
+    galleryContent.innerHTML = `<p class="no-items-message">Error loading gallery: ${error.message || 'Unknown error'}<br>Please check the console or try again later.</p>`;
   }
 }
 

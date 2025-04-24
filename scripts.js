@@ -37,17 +37,38 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // Initialize WebsimSocket for multiplayer and database (if available)
-  if (typeof WebsimSocket !== 'undefined') {
-    room = new WebsimSocket();
-    await room.initialize();
-    currentUser = await getCurrentUser(room);
-  } else {
-    console.warn("WebsimSocket not found. Gallery and advanced AI features might be limited.");
+  try {
+    if (typeof WebsimSocket !== 'undefined') {
+      console.log("Initializing WebsimSocket...");
+      room = new WebsimSocket();
+      await room.initialize();
+      console.log("WebsimSocket initialized successfully");
+      
+      // Test the collection access
+      try {
+        const testCollection = await room.collection('iceberg_charts').getList();
+        console.log(`Collection access successful, found ${testCollection.length} items`);
+      } catch (collectionError) {
+        console.error("Error accessing collection:", collectionError);
+        alert("Warning: Gallery features may not work properly due to database access issues.");
+      }
+      
+      currentUser = await getCurrentUser(room);
+      console.log("Current user:", currentUser);
+    } else {
+      console.warn("WebsimSocket not found. Gallery and advanced AI features might be limited.");
+      currentUser = { username: "local_user", id: "local_" + Date.now() };
+      saveToGalleryBtn.disabled = true;
+      viewGalleryBtn.disabled = true;
+      saveToGalleryBtn.title = "Gallery requires Websim connection.";
+      viewGalleryBtn.title = "Gallery requires Websim connection.";
+    }
+  } catch (error) {
+    console.error("Error initializing WebsimSocket:", error);
+    alert("Warning: Gallery features may not work properly due to connection issues.");
     currentUser = { username: "local_user", id: "local_" + Date.now() };
     saveToGalleryBtn.disabled = true;
     viewGalleryBtn.disabled = true;
-    saveToGalleryBtn.title = "Gallery requires Websim connection.";
-    viewGalleryBtn.title = "Gallery requires Websim connection.";
   }
 
   // Set initial UI state
@@ -82,24 +103,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     quickMode = quickModeCheckbox.checked;
   });
 
-  // Gallery Listeners (only if Websim is available)
-  if (room) {
-    saveToGalleryBtn.addEventListener('click', () => {
-      saveToGallery(categoryInput.value.trim(), topicType.value, levelCount.value, icebergData, room, currentUser);
-    });
-    
-    viewGalleryBtn.addEventListener('click', () => {
-      openGallery(room, currentUser);
-    });
-    
-    closeButton.addEventListener('click', closeGallery);
-    
-    window.addEventListener('click', (e) => {
-      if (e.target === galleryModal) {
-        closeGallery();
-      }
-    });
-  }
+  // Gallery Listeners (try to enable even if initial WebsimSocket setup had issues)
+  saveToGalleryBtn.addEventListener('click', () => {
+    if (!room) {
+      alert("Gallery feature requires Websim connection. Please reload the page and try again.");
+      return;
+    }
+    saveToGallery(categoryInput.value.trim(), topicType.value, levelCount.value, icebergData, room, currentUser);
+  });
+  
+  viewGalleryBtn.addEventListener('click', () => {
+    if (!room) {
+      alert("Gallery feature requires Websim connection. Please reload the page and try again.");
+      return;
+    }
+    openGallery(room, currentUser);
+  });
+  
+  closeButton.addEventListener('click', closeGallery);
+  
+  window.addEventListener('click', (e) => {
+    if (e.target === galleryModal) {
+      closeGallery();
+    }
+  });
   
   // Make necessary functions and data available to other modules
   window.icebergApp = {
