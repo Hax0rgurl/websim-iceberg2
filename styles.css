@@ -435,7 +435,7 @@ button.generating span {
   margin-right: 5px;
 }
 
-/* Panel styles for fact details */
+/* Panel styles for fact details - updated styling */
 .panel-content {
   display: none;
   padding: 15px;
@@ -444,6 +444,7 @@ button.generating span {
   border-radius: 8px;
   margin: 5px 0 15px 0;
   overflow: hidden;
+  text-align: left;
 }
 
 .panel-content.active {
@@ -455,55 +456,38 @@ button.generating span {
   margin: 0 15px 10px 0;
   border-radius: 5px;
   box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+  max-width: 300px;
+  width: auto;
+  height: auto;
 }
 
 .panel-content h3 {
   margin-top: 0;
   color: #e0e0f8;
   font-size: 22px;
+  padding-top: 5px;
+  display: block;
+  overflow: hidden;
 }
 
 .panel-content p {
   margin: 10px 0;
   text-align: left;
+  overflow: hidden;
+  display: block;
+  line-height: 1.5;
 }
 
-@keyframes rainbowShimmer {
-  0% {
-    background-position: 0% 50%;
-  }
-  100% {
-    background-position: 100% 50%;
-  }
+/* Ensure proper spacing for the paragraphs */
+.panel-content strong {
+  font-weight: bold;
 }
 
-@keyframes mysticShimmer {
-  0% {
-    background-position: 0% 50%;
-  }
-  100% {
-    background-position: 100% 50%;
-  }
-}
-
-@keyframes slideOpen {
-  from {
-    max-height: 0;
-    opacity: 0;
-    transform: translateX(-20px);
-  }
-  to {
-    max-height: 5000px;
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes fadeIn {
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* Clear float properly */
+.panel-content div[style="clear: both;"] {
+  clear: both;
+  height: 0;
+  overflow: hidden;
 }
 
 /* Gallery related styles */
@@ -563,4 +547,42 @@ button:disabled {
 
 button:disabled:hover {
   transform: none;
+}
+
+@keyframes rainbowShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes mysticShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes slideOpen {
+  from {
+    max-height: 0;
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    max-height: 5000px;
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes fadeIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
