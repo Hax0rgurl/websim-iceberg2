@@ -531,3 +531,39 @@ button:disabled {
 button:disabled:hover {
   transform: none;
 }
+
+/* Panel content and image styling */
+.panel-content {
+  padding: 15px;
+  margin-top: 5px;
+  margin-bottom: 10px;
+  background: rgba(30, 15, 40, 0.8);
+  border-radius: 5px;
+  text-align: left;
+  display: none;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+.panel-content.active {
+  display: block;
+}
+
+.panel-content img.float-left {
+  float: left;
+  margin-right: 15px;
+  margin-bottom: 10px;
+  border-radius: 5px;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.6);
+}
+
+.panel-content h3 {
+  margin-top: 0;
+  color: #dcdcff;
+  text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.panel-content p {
+  margin-bottom: 12px;
+  line-height: 1.4;
+  text-align: left;
+}
