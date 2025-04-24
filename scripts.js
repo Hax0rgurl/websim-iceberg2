@@ -128,22 +128,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
   
-  // Event listener for Close Details button in the message container
-  const closeDetailsBtn = document.getElementById('close-details-btn');
-  if (closeDetailsBtn) {
-    closeDetailsBtn.addEventListener('click', () => {
-      const messageContainer = document.getElementById('message-container');
-      if (messageContainer) {
-        messageContainer.classList.remove('visible');
-      }
-      
-      // Unflip all cards
-      document.querySelectorAll('.card.flipped').forEach(card => {
-        card.classList.remove('flipped');
-      });
-    });
-  }
-  
   // Make necessary functions and data available to other modules
   window.icebergApp = {
     icebergData,

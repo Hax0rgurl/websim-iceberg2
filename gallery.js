@@ -103,10 +103,10 @@ export async function openGallery(room, currentUser) {
   const galleryModal = document.getElementById('galleryModal');
   galleryModal.style.display = 'block';
   
-  // Setup particle canvas
-  setupParticleCanvas();
+  // Initialize the particle system
+  initParticleSystem();
   
-  // Load gallery data
+  // Load gallery items
   loadGallery(room, currentUser);
 }
 
@@ -120,17 +120,107 @@ export function closeGallery() {
   const galleryContent = document.getElementById('galleryContent');
   galleryContent.innerHTML = '';
   
-  // Stop particle animation
-  if (window.particleAnimationId) {
-    cancelAnimationFrame(window.particleAnimationId);
-    window.particleAnimationId = null;
+  // Stop particle animation if it exists
+  if (window.galleryAnimationFrame) {
+    cancelAnimationFrame(window.galleryAnimationFrame);
+    window.galleryAnimationFrame = null;
+  }
+}
+
+/**
+ * Initialize the particle system for the gallery
+ */
+function initParticleSystem() {
+  const canvas = document.getElementById('particle-canvas');
+  if (!canvas) return;
+  
+  const ctx = canvas.getContext('2d');
+  canvas.width = canvas.parentElement.clientWidth;
+  canvas.height = canvas.parentElement.clientHeight;
+  
+  const particles = [];
+  const particleColors = ["#9969ff", "#ff69a1", "#69b4ff", "#ff9f69"];
+  
+  // Create initial particles
+  for (let i = 0; i < 50; i++) {
+    createParticle(
+      Math.random() * canvas.width,
+      Math.random() * canvas.height
+    );
   }
   
-  // Close message container if open
-  const messageContainer = document.getElementById('message-container');
-  if (messageContainer) {
-    messageContainer.classList.remove('visible');
+  function createParticle(x, y, isBurst = false) {
+    const color = particleColors[
+      Math.floor(Math.random() * particleColors.length)
+    ];
+    
+    particles.push({
+      x,
+      y,
+      size: Math.random() * 4 + 1,
+      color,
+      speedX: (Math.random() - 0.5) * (isBurst ? 8 : 1),
+      speedY: (Math.random() - 0.5) * (isBurst ? 8 : 1),
+      life: 100,
+      maxLife: 100
+    });
   }
+  
+  function animateParticles() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // Update and draw particles
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      
+      // Update position
+      p.x += p.speedX;
+      p.y += p.speedY;
+      
+      // Slowly reduce speed
+      p.speedX *= 0.99;
+      p.speedY *= 0.99;
+      
+      // Reduce life
+      p.life--;
+      
+      // Calculate opacity based on life
+      const opacity = p.life / p.maxLife;
+      
+      // Draw
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fillStyle = `${p.color}${Math.floor(opacity * 255)
+        .toString(16)
+        .padStart(2, "0")}`;
+      ctx.fill();
+      
+      // Remove dead particles
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        i--;
+        
+        // Create new background particle to maintain density
+        if (particles.length < 50) {
+          createParticle(
+            Math.random() * canvas.width,
+            Math.random() * canvas.height
+          );
+        }
+      }
+    }
+    
+    window.galleryAnimationFrame = requestAnimationFrame(animateParticles);
+  }
+  
+  // Start animation
+  animateParticles();
+  
+  // Handle resize
+  window.addEventListener("resize", () => {
+    canvas.width = canvas.parentElement.clientWidth;
+    canvas.height = canvas.parentElement.clientHeight;
+  });
 }
 
 /**
@@ -152,7 +242,7 @@ async function loadGallery(room, currentUser) {
       return;
     }
 
-    displayCardGallery(charts, currentUser, room);
+    displayGalleryCards(charts, currentUser, room);
 
   } catch (error) {
     console.error('Error loading gallery:', error);
@@ -161,17 +251,18 @@ async function loadGallery(room, currentUser) {
 }
 
 /**
- * Displays the gallery items using the card-based design
+ * Displays the gallery items as flip cards.
  * @param {Array} charts - Array of chart objects from the database.
  */
-function displayCardGallery(charts, currentUser, room) {
+function displayGalleryCards(charts, currentUser, room) {
   const galleryContent = document.getElementById('galleryContent');
-  galleryContent.innerHTML = '';
   
   if (!charts || charts.length === 0) {
     galleryContent.innerHTML = '<p class="no-items-message">No iceberg charts found.</p>';
     return;
   }
+
+  galleryContent.innerHTML = '';
 
   // Sort by creation date
   const sortedCharts = [...charts].sort((a, b) =>
@@ -184,167 +275,112 @@ function displayCardGallery(charts, currentUser, room) {
       return;
     }
 
-    const cardElement = document.createElement("div");
-    cardElement.className = "card";
+    // Create card element
+    const cardElement = document.createElement('div');
+    cardElement.className = 'gallery-card';
     cardElement.dataset.chartId = chart.id;
     
-    // Calculate chart statistics
+    // Get chart data
     const createdAt = new Date(chart.created_at || chart.timestamp || Date.now());
-    const formattedDate = createdAt.toLocaleDateString();
+    const formattedDate = createdAt.toLocaleString(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    });
+    
     const isLiked = currentUser && chart.liked_by && chart.liked_by.includes(currentUser.id);
     const likeCount = chart.likes || 0;
     const previewImage = chart.previewImage || 'https://via.placeholder.com/300?text=No+Preview';
-    const factCount = chart.factCount || (chart.data ? chart.data.reduce((count, level) => count + (level.facts?.length || 0), 0) : '?');
     
-    // Create emoji symbol based on chart type
-    let symbol = '🧊';
-    if (chart.type === 'mystery') symbol = '🔍';
-    else if (chart.type === 'danger') symbol = '⚠️';
+    // Get level 1 facts (if available)
+    let level1Facts = [];
+    if (chart.data && Array.isArray(chart.data)) {
+      const level1 = chart.data.find(level => level.depth === 1);
+      if (level1 && Array.isArray(level1.facts)) {
+        level1Facts = level1.facts.map(fact => fact.name).filter(Boolean);
+      }
+    }
     
     cardElement.innerHTML = `
-      <div class="card-face card-back"></div>
-      <div class="card-face card-front">
-        <div class="card-preview" style="background-image: url('${previewImage}')"></div>
-        <div class="card-symbol">${symbol}</div>
+      <div class="card-face card-back">
         <div class="card-title">${chart.topic || 'Untitled Iceberg'}</div>
-        <div class="card-desc">${chart.description || `${chart.levels || '?'} levels of ${chart.type || 'custom'} content.`}</div>
-        <div class="card-bottom">
-          <div class="card-stats">
-            <span>Levels: ${chart.levels || '?'}</span>
-            <span>Facts: ${factCount}</span>
+        <div class="card-username">by ${chart.username || 'anonymous'}</div>
+        <div class="card-preview" style="background-image: url('${previewImage}')"></div>
+        <div class="like-count">
+          <span class="like-heart">${isLiked ? '❤️' : '🤍'}</span>
+          <span>${likeCount}</span>
+        </div>
+        <div class="card-date">${formattedDate}</div>
+      </div>
+      <div class="card-face card-front">
+        <div class="card-title">${chart.topic || 'Untitled Iceberg'}</div>
+        <div class="card-description">${chart.description || `A ${chart.type || 'custom'} iceberg with ${chart.levels || '?'} levels`}</div>
+        
+        ${level1Facts.length > 0 ? `
+          <div class="card-facts">
+            ${level1Facts.map(fact => `<div class="card-fact">${fact}</div>`).join('')}
           </div>
-          <div class="card-likes">
-            <span>${isLiked ? '❤️' : '🤍'}</span>
-            <span>${likeCount}</span>
-          </div>
+        ` : ''}
+        
+        <div class="card-actions">
+          <button class="card-button view-chart-btn">View Chart</button>
+          <button class="card-button like-btn">${isLiked ? 'Unlike' : 'Like'}</button>
         </div>
       </div>
     `;
 
-    // Add a slight random rotation for natural look
-    const randomRotation = Math.random() * 4 - 2;
-    cardElement.style.transform = `rotateZ(${randomRotation}deg)`;
-
     // Add event listeners
-    cardElement.addEventListener("click", () => showIcebergDetails(chart, room, currentUser, cardElement));
+    cardElement.addEventListener('click', function(e) {
+      // Don't flip if clicking on a button
+      if (e.target.tagName === 'BUTTON') return;
+      
+      // Toggle flipped state
+      this.classList.toggle('flipped');
+      
+      // Create sparkle effect
+      createSparkleEffect(e.clientX, e.clientY);
+    });
+    
+    const viewButton = cardElement.querySelector('.view-chart-btn');
+    viewButton.addEventListener('click', () => loadChart(chart));
+    
+    if (currentUser) {
+      const likeButton = cardElement.querySelector('.like-btn');
+      likeButton.addEventListener('click', () => toggleLike(chart.id, likeButton, room, currentUser));
+    }
 
     galleryContent.appendChild(cardElement);
   });
 }
 
 /**
- * Shows the details of an iceberg chart in the message container
+ * Creates sparkle effect at the specified coordinates
  */
-function showIcebergDetails(chart, room, currentUser, cardElement) {
-  if (!chart) return;
-  
-  // Create magical effect
-  createMagicalEffect(cardElement);
-  
-  // Flip the card
-  cardElement.classList.add('flipped');
-  
-  // Get message elements
-  const messageContainer = document.getElementById('message-container');
-  const messageTitle = document.getElementById('message-title');
-  const messageText = document.getElementById('message-text');
-  const loadButton = document.getElementById('load-iceberg-btn');
-  const closeButton = document.getElementById('close-details-btn');
-  
-  // Set content
-  messageTitle.textContent = chart.topic || 'Untitled Iceberg';
-  
-  // Create detailed content
-  let detailsHTML = `
-    <div class="iceberg-details">
-      <p><strong>Type:</strong> ${chart.type || 'custom'}</p>
-      <p><strong>Created by:</strong> ${chart.username || 'anonymous'}</p>
-      <p><strong>Date:</strong> ${new Date(chart.created_at || chart.timestamp || Date.now()).toLocaleString()}</p>
-      <p><strong>Total Levels:</strong> ${chart.levels || chart.data?.length || '?'}</p>
-      <p><strong>Total Facts:</strong> ${chart.factCount || '?'}</p>
-      <p><strong>Description:</strong> ${chart.description || 'No description available.'}</p>
-      <hr>
-      <h3>Preview of Levels</h3>
-  `;
-  
-  // Add preview of levels
-  if (chart.data && Array.isArray(chart.data)) {
-    chart.data.slice(0, 3).forEach(level => {
-      detailsHTML += `
-        <div class="level-preview">
-          <h4>Level ${level.depth}: ${level.title || `Level ${level.depth}`}</h4>
-          <ul>
-      `;
-      
-      if (level.facts && level.facts.length > 0) {
-        level.facts.forEach(fact => {
-          detailsHTML += `<li>${fact.name || 'Unnamed Fact'}</li>`;
-        });
-      } else {
-        detailsHTML += `<li>No facts available</li>`;
-      }
-      
-      detailsHTML += `</ul></div>`;
-    });
-    
-    if (chart.data.length > 3) {
-      detailsHTML += `<p>...and ${chart.data.length - 3} more levels</p>`;
-    }
-  } else {
-    detailsHTML += `<p>No level data available</p>`;
-  }
-  
-  detailsHTML += `</div>`;
-  messageText.innerHTML = detailsHTML;
-  
-  // Setup button handlers
-  loadButton.onclick = () => {
-    loadChart(chart);
-    messageContainer.classList.remove('visible');
-    cardElement.classList.remove('flipped');
-    closeGallery();
-  };
-  
-  closeButton.onclick = () => {
-    messageContainer.classList.remove('visible');
-    cardElement.classList.remove('flipped');
-  };
-  
-  // Show the message container
-  messageContainer.classList.add('visible');
-  
+function createSparkleEffect(x, y) {
   // Create particles burst
-  createParticleBurst();
-}
-
-/**
- * Creates a magical effect around an element
- */
-function createMagicalEffect(element) {
-  if (!element) return;
+  const canvas = document.getElementById('particle-canvas');
+  if (!canvas) return;
   
-  // Get element position
-  const rect = element.getBoundingClientRect();
-  const centerX = rect.left + rect.width / 2;
-  const centerY = rect.top + rect.height / 2;
+  const rect = canvas.getBoundingClientRect();
+  const canvasX = x - rect.left;
+  const canvasY = y - rect.top;
   
   // Create sparkles
   for (let i = 0; i < 15; i++) {
-    const sparkle = document.createElement("div");
-    sparkle.className = "magical-sparkle";
+    const sparkle = document.createElement('div');
+    sparkle.className = 'magical-sparkle';
     
-    // Random position around the card
+    // Random position around the click point
     const angle = Math.random() * Math.PI * 2;
-    const distance = Math.random() * 100;
-    const posX = centerX + Math.cos(angle) * distance;
-    const posY = centerY + Math.sin(angle) * distance;
+    const distance = Math.random() * 30;
+    const posX = x + Math.cos(angle) * distance;
+    const posY = y + Math.sin(angle) * distance;
     
     // Set position
     sparkle.style.left = `${posX}px`;
     sparkle.style.top = `${posY}px`;
     
-    // Random color
-    const colors = ["#9969ff", "#ff69a1", "#ffeb3b", "#69b4ff"];
+    // Random colors
+    const colors = ['#9969ff', '#ff69a1', '#69b4ff', '#ffeb3b'];
     sparkle.style.background = colors[Math.floor(Math.random() * colors.length)];
     
     // Random size
@@ -360,131 +396,6 @@ function createMagicalEffect(element) {
       sparkle.remove();
     }, 1000);
   }
-  
-  // Create particles around the element
-  for (let i = 0; i < 20; i++) {
-    createParticle(centerX, centerY, true);
-  }
-}
-
-/**
- * Creates a burst of particles at the center of the screen
- */
-function createParticleBurst() {
-  const canvas = document.getElementById('particle-canvas');
-  if (!canvas) return;
-  
-  const centerX = canvas.width / 2;
-  const centerY = canvas.height / 2;
-  
-  for (let i = 0; i < 30; i++) {
-    createParticle(centerX, centerY, true);
-  }
-}
-
-// Particle system
-let particles = [];
-const particleColors = ["#9969ff", "#ff69a1", "#69b4ff", "#ff9f69"];
-
-/**
- * Sets up the particle canvas
- */
-function setupParticleCanvas() {
-  const canvas = document.getElementById('particle-canvas');
-  if (!canvas) return;
-  
-  const ctx = canvas.getContext('2d');
-  
-  // Reset canvas
-  canvas.width = canvas.offsetWidth;
-  canvas.height = canvas.offsetHeight;
-  
-  // Clear existing particles
-  particles = [];
-  
-  // Create initial particles
-  for (let i = 0; i < 50; i++) {
-    createParticle(
-      Math.random() * canvas.width,
-      Math.random() * canvas.height
-    );
-  }
-  
-  // Start animation
-  if (window.particleAnimationId) {
-    cancelAnimationFrame(window.particleAnimationId);
-  }
-  animateParticles(ctx, canvas);
-}
-
-/**
- * Creates a particle
- */
-function createParticle(x, y, isBurst = false) {
-  const color = particleColors[Math.floor(Math.random() * particleColors.length)];
-  
-  const particle = {
-    x,
-    y,
-    size: Math.random() * 4 + 1,
-    color,
-    speedX: (Math.random() - 0.5) * (isBurst ? 8 : 1),
-    speedY: (Math.random() - 0.5) * (isBurst ? 8 : 1),
-    life: 100,
-    maxLife: 100
-  };
-  
-  particles.push(particle);
-}
-
-/**
- * Animates the particles
- */
-function animateParticles(ctx, canvas) {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  
-  // Update and draw particles
-  for (let i = 0; i < particles.length; i++) {
-    const p = particles[i];
-    
-    // Update position
-    p.x += p.speedX;
-    p.y += p.speedY;
-    
-    // Slowly reduce speed
-    p.speedX *= 0.99;
-    p.speedY *= 0.99;
-    
-    // Reduce life
-    p.life--;
-    
-    // Calculate opacity based on life
-    const opacity = p.life / p.maxLife;
-    
-    // Draw
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-    ctx.fillStyle = `${p.color}${Math.floor(opacity * 255)
-      .toString(16)
-      .padStart(2, "0")}`;
-    ctx.fill();
-    
-    // Remove dead particles
-    if (p.life <= 0) {
-      particles.splice(i, 1);
-      i--;
-      
-      // Create new background particle to maintain density
-      if (particles.length < 50) {
-        createParticle(
-          Math.random() * canvas.width,
-          Math.random() * canvas.height
-        );
-      }
-    }
-  }
-  
-  window.particleAnimationId = requestAnimationFrame(() => animateParticles(ctx, canvas));
 }
 
 /**
@@ -512,14 +423,12 @@ async function toggleLike(chartId, button, room, currentUser) {
       // Unlike
       likedBy = likedBy.filter(id => id !== currentUserId);
       likes = Math.max(0, likes - 1);
-      button.textContent = '🤍';
-      button.classList.remove('liked');
+      button.textContent = 'Like';
     } else {
       // Like
       likedBy.push(currentUserId);
       likes++;
-      button.textContent = '❤️';
-      button.classList.add('liked');
+      button.textContent = 'Unlike';
     }
 
     // Update the chart in the database
@@ -528,17 +437,28 @@ async function toggleLike(chartId, button, room, currentUser) {
       likes: likes
     });
 
-    // Update the like count display immediately
-    const likeCountElement = button.nextElementSibling;
-    if (likeCountElement && likeCountElement.classList.contains('like-count')) {
+    // Update card display
+    const card = button.closest('.gallery-card');
+    const heartIcon = card.querySelector('.like-heart');
+    const likeCountElement = card.querySelector('.like-count span:last-child');
+    
+    if (heartIcon) {
+      heartIcon.textContent = isCurrentlyLiked ? '🤍' : '❤️';
+    }
+    
+    if (likeCountElement) {
       likeCountElement.textContent = likes;
     }
+    
+    // Create sparkle effect on like interaction
+    createSparkleEffect(
+      button.offsetLeft + button.offsetWidth / 2,
+      button.offsetTop + button.offsetHeight / 2
+    );
 
   } catch (error) {
     console.error('Error toggling like:', error);
     alert('Error updating like status: ' + error.message);
-    // Revert button state on error
-    button.textContent = button.classList.contains('liked') ? '❤️' : '🤍';
   } finally {
     button.disabled = false;
   }
