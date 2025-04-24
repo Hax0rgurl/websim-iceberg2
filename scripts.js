@@ -482,7 +482,15 @@ function generateIcebergHTML(levels, type) {
 
 function toggleButtonState(button, isLoading, text) {
   button.classList.toggle('generating', isLoading);
-  button.textContent = text;
+  const span = button.querySelector('span');
+  if (span) {
+    span.textContent = text;
+  } else {
+    const span = document.createElement('span');
+    span.textContent = text;
+    button.textContent = '';
+    button.appendChild(span);
+  }
 }
 
 function resetProgress() { 
