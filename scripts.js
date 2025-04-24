@@ -2,7 +2,8 @@ const IMAGE_API_URL = 'https://image.pollinations.ai/prompt/';
 const categoryInput = document.getElementById('categoryInput');
 const generateBtn = document.getElementById('generateBtn');
 const downloadBtn = document.getElementById('downloadBtn');
-const progressBar = document.getElementById('progressBar');
+const progressBar = document.querySelector('.progress-bar-child.progress');
+const shrinker = document.querySelector('.progress-bar-child.shrinker');
 const icebergChart = document.getElementById('icebergChart');
 const topicType = document.getElementById('topicType');
 const levelCount = document.getElementById('levelCount');
@@ -213,6 +214,12 @@ async function generateIceberg(topic) {
   icebergChart.innerHTML = '';
   researchTextEl.style.display = 'none';
   try {
+    // Reset the animation timer
+    $('.shrinker').removeClass('timelapse');
+    setTimeout(function() {
+      $('.shrinker').addClass('timelapse');
+    }, 500);
+    
     icebergData = await fetchIcebergData(topic, type, levels);
     await fetchAllImages(icebergData);
     displayIceberg(icebergData, type);
@@ -227,19 +234,42 @@ async function generateIceberg(topic) {
 }
 
 async function fetchIcebergData(topic, type, levels) {
-  const response = await fetch('/api/ai_completion', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json','Accept': 'application/json'},
-    body: JSON.stringify({
-      prompt: generateIcebergPrompt(topic, type, levels),
-      data: topic
-    })
-  });
-  const data = await response.json();
-  if (!data.levels || !Array.isArray(data.levels)) throw new Error('Malformed AI response');
-  // Structure protection: always ensure facts[] at each level
-  data.levels.forEach(l => { if (!Array.isArray(l.facts)) l.facts = []; });
-  return data.levels;
+  try {
+    const systemPrompt = generateIcebergPrompt(topic, type, levels);
+    
+    const completion = await websim.chat.completions.create({
+      messages: [
+        {
+          role: "system",
+          content: systemPrompt
+        },
+        {
+          role: "user",
+          content: `Create an iceberg chart for "${topic}" with ${levels} levels.`
+        }
+      ],
+      json: true
+    });
+    
+    let data;
+    try {
+      data = JSON.parse(completion.content);
+    } catch (parseError) {
+      console.error("Failed to parse LLM response as JSON:", parseError);
+      throw new Error("Malformed AI response - couldn't parse JSON");
+    }
+    
+    if (!data.levels || !Array.isArray(data.levels)) {
+      throw new Error('Malformed AI response - missing levels array');
+    }
+    
+    // Structure protection: always ensure facts[] at each level
+    data.levels.forEach(l => { if (!Array.isArray(l.facts)) l.facts = []; });
+    return data.levels;
+  } catch (error) {
+    console.error("LLM API error:", error);
+    throw new Error(`Failed to generate iceberg: ${error.message}`);
+  }
 }
 
 async function fetchAllImages(levels) {
@@ -342,6 +372,13 @@ async function downloadAllResearch() {
   }
   toggleButtonState(downloadBtn, true, 'Downloading...');
   resetProgress();
+  
+  // Reset the animation timer for download process
+  $('.shrinker').removeClass('timelapse');
+  setTimeout(function() {
+    $('.shrinker').addClass('timelapse');
+  }, 500);
+  
   try {
     const zip = new JSZip();
     const imgFolder = zip.folder('images');
@@ -447,14 +484,25 @@ function toggleButtonState(button, isLoading, text) {
   button.classList.toggle('generating', isLoading);
   button.textContent = text;
 }
-function resetProgress() { setProgress(0); }
-function setProgress(perc) { progressBar.style.width = `${perc}%`; }
+
+function resetProgress() { 
+  setProgress(0); 
+  // Reset the animation
+  $('.shrinker').removeClass('timelapse');
+}
+
+function setProgress(perc) { 
+  progressBar.style.width = `${perc}%`; 
+}
+
 function sanitizeFilename(name) { return (name || '').replace(/[^a-z0-9_\-]/gi, '_').replace(/_+/g, '_').replace(/^_+|_+$/g, '').toLowerCase() || 'iceberg'; }
+
 function stripHTML(html) {
   const div = document.createElement('div');
   div.innerHTML = html;
   return div.textContent || div.innerText || '';
 }
+
 function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -466,6 +514,3 @@ function triggerDownload(blob, filename) {
 
 // UI startup improvement: focus the input box if it's empty (from Muse)
 if (!categoryInput.value) setTimeout(()=>categoryInput.focus(), 350);
-
-// Optionally: show enter/hotkey hints, help/instructions popup on ?
-// (could enhance using the Ultra-Iceberg quicktips modal style)
