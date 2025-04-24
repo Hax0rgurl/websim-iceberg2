@@ -194,7 +194,7 @@ Format output as valid JSON for the above interface, with detailed fields.
 `;
 }
 
-async function generateIceberg(topic) {
+function generateIceberg(topic) {
   if (!topic) return;
   // Save recent topic for UX
   let rec = [];
@@ -220,16 +220,22 @@ async function generateIceberg(topic) {
       $('.shrinker').addClass('timelapse');
     }, 500);
     
-    icebergData = await fetchIcebergData(topic, type, levels);
-    await fetchAllImages(icebergData);
-    displayIceberg(icebergData, type);
-    displayResearchText(icebergData);
+    icebergData = fetchIcebergData(topic, type, levels).then(async (data) => {
+      icebergData = data;
+      await fetchAllImages(icebergData);
+      displayIceberg(icebergData, type);
+      displayResearchText(icebergData);
+      toggleButtonState(generateBtn, false, 'Generate');
+      setProgress(100);
+    }).catch(error => {
+      console.error('Error generating iceberg:', error);
+      alert('Error generating iceberg');
+      toggleButtonState(generateBtn, false, 'Generate');
+    });
   } catch (error) {
     console.error('Error generating iceberg:', error);
     alert('Error generating iceberg');
-  } finally {
     toggleButtonState(generateBtn, false, 'Generate');
-    setProgress(100);
   }
 }
 
