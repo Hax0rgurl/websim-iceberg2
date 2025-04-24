@@ -318,41 +318,6 @@ button:active::after {
   text-shadow: 0.025em 0.25em 0.05em rgba(0, 0, 0, 0.12);
 }
 
-/* Panel Content Style Improvements */
-.panel-content {
-  background: rgba(20, 10, 30, 0.8);
-  padding: 15px;
-  border-radius: 8px;
-  margin-top: 5px;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-  overflow: hidden; /* Ensures floating children are contained */
-  display: none;
-}
-
-.panel-content.active {
-  display: block;
-  animation: slideOpen 0.5s ease-out forwards;
-}
-
-.panel-content img.float-left {
-  float: left;
-  margin-right: 20px;
-  margin-bottom: 10px;
-  border-radius: 5px;
-  box-shadow: 0 0 15px rgba(0, 0, 0, 0.3);
-}
-
-.panel-content h3 {
-  margin-top: 0;
-  color: #dcdcff;
-  text-shadow: 0 0 5px rgba(100, 100, 255, 0.5);
-}
-
-.panel-content p {
-  margin: 10px 0;
-  text-align: left;
-}
-
 /* Generating state */
 button.generating span {
   font-weight: bold;
@@ -468,6 +433,39 @@ button.generating span {
 
 .quick-mode-toggle input[type="checkbox"] {
   margin-right: 5px;
+}
+
+/* Panel styles for fact details */
+.panel-content {
+  display: none;
+  padding: 15px;
+  background: rgba(30, 15, 40, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  margin: 5px 0 15px 0;
+  overflow: hidden;
+}
+
+.panel-content.active {
+  display: block;
+}
+
+.panel-content img.float-left {
+  float: left;
+  margin: 0 15px 10px 0;
+  border-radius: 5px;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+.panel-content h3 {
+  margin-top: 0;
+  color: #e0e0f8;
+  font-size: 22px;
+}
+
+.panel-content p {
+  margin: 10px 0;
+  text-align: left;
 }
 
 @keyframes rainbowShimmer {
