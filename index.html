@@ -255,12 +255,33 @@
     <div id="icebergChart" class="iceberg-chart"></div>
     <pre id="researchText" style="display:none;"></pre>
     
-    <!-- Gallery Modal -->
+    <!-- Gallery Modal with Card-Based Design -->
     <div id="galleryModal" class="modal">
       <div class="modal-content">
         <span class="close-button">&times;</span>
-        <h2>Iceberg Gallery</h2>
-        <div id="galleryContent" class="gallery-grid"></div>
+        <header>
+          <h1>ICEBERG GALLERY</h1>
+          <p class="subtitle">Hover over a card to preview, click to view or load the iceberg</p>
+        </header>
+        
+        <div class="card-table">
+          <div id="galleryContent" class="cards-container">
+            <!-- Cards will be dynamically generated -->
+          </div>
+        </div>
+        
+        <div class="message-container" id="message-container">
+          <div class="message-card">
+            <div class="message-title" id="message-title">Iceberg Details</div>
+            <div class="message-text" id="message-text"></div>
+            <div class="message-actions">
+              <button id="load-iceberg-btn">Load This Iceberg</button>
+              <button id="close-details-btn">Close</button>
+            </div>
+          </div>
+        </div>
+        
+        <canvas id="particle-canvas"></canvas>
       </div>
     </div>
   </div>
