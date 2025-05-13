@@ -104,7 +104,7 @@ export function generateEntryContent(fact) {
   `;
 }
 
-import { getLevelTitle } from './utils/icebergUtils.js';
+import { getLevelTitle } from '/modules/utils/icebergUtils.js';
 
 /**
  * Displays the generated iceberg chart in the DOM.

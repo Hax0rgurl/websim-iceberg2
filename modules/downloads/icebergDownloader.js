@@ -1,6 +1,6 @@
-import { toggleButtonState, setProgress, resetProgress } from '../ui.js';
-import { createZipPackage } from '../exporters/zipExporter.js';
-import { sanitizeFilename, triggerDownload } from '../utils/fileUtils.js';
+import { toggleButtonState, setProgress, resetProgress } from '/modules/ui.js';
+import { createZipPackage } from '/modules/exporters/zipExporter.js';
+import { sanitizeFilename, triggerDownload } from '/modules/utils/fileUtils.js';
 
 /**
  * Creates a zip file containing the iceberg website and research text.
@@ -28,10 +28,16 @@ export async function downloadAllResearch(category, icebergData, topicType) {
     // Get research content
     let researchContent = researchTextEl.textContent || 'Error generating research text.';
     if (!researchTextEl || !researchTextEl.textContent) {
-      import('../icebergGeneration.js').then(module => {
-        module.generateResearchText(icebergData, topicType, category);
-      });
-      researchContent = 'Research content was not available at download time.';
+      // Dynamically import generateResearchText using a root-relative path
+      import('/modules/icebergGeneration.js').then(module => {
+        researchContent = module.generateResearchText(icebergData, topicType, category);
+        // Note: This updated researchContent might not be used if the original researchTextEl.textContent was already set.
+        // This dynamic import ensures the function is available if needed here.
+      }).catch(err => console.error("Failed to dynamically import icebergGeneration for research text", err));
+      // If dynamic import fails or original was empty, use placeholder.
+      if (!researchContent || researchContent === 'Error generating research text.') {
+         researchContent = 'Research content was not available at download time. Please ensure an iceberg is fully generated.';
+      }
     }
 
     // Create the zip package

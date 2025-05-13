@@ -1,7 +1,7 @@
-import { sanitizeFilename } from '../utils/fileUtils.js';
-import { generateHtmlStructure } from './templates/htmlTemplates.js';
-import { getExportStyles } from './styles/cssStyles.js';
-import { getLevelTitle } from '../utils/icebergUtils.js';
+import { sanitizeFilename } from '/modules/utils/fileUtils.js';
+import { generateHtmlStructure } from '/modules/exporters/templates/htmlTemplates.js';
+import { getExportStyles } from '/modules/exporters/styles/cssStyles.js';
+import { getLevelTitle } from '/modules/utils/icebergUtils.js';
 
 /**
  * Generates the full HTML structure for the downloadable website.

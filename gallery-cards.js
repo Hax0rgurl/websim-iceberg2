@@ -1,6 +1,6 @@
-import { createZipPackage } from './modules/exporters/zipExporter.js';
-import { triggerDownload, sanitizeFilename } from './modules/utils/fileUtils.js';
-import { getLevelTitle as getIcebergLevelTitle } from './modules/utils/icebergUtils.js'; // Renamed to avoid conflict
+import { createZipPackage } from '/modules/exporters/zipExporter.js';
+import { triggerDownload, sanitizeFilename } from '/modules/utils/fileUtils.js';
+import { getLevelTitle as getIcebergLevelTitle } from '/modules/utils/icebergUtils.js'; // Renamed to avoid conflict
 
 class IcebergCards {
     constructor(room, currentUser) {

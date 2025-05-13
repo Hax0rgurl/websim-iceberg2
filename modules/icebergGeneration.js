@@ -1,6 +1,6 @@
-import { toggleButtonState, setProgress, resetProgress, displayIceberg, showNotification } from './ui.js';
-import { generateIcebergData, fetchAllImages } from './api.js';
-import { getLevelTitle as getIcebergLevelTitleForDisplay } from './utils/icebergUtils.js';
+import { toggleButtonState, setProgress, resetProgress, displayIceberg, showNotification } from '/modules/ui.js';
+import { generateIcebergData, fetchAllImages } from '/modules/api.js';
+import { getLevelTitle as getIcebergLevelTitleForDisplay } from '/modules/utils/icebergUtils.js';
 
 /**
  * Generates the iceberg chart based on user input.
