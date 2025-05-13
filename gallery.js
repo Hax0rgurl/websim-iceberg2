@@ -102,11 +102,6 @@ export async function openGallery(room, currentUser) {
   
   const galleryModal = document.getElementById('galleryModal');
   galleryModal.style.display = 'block';
-  
-  // Initialize the particle system
-  initParticleSystem();
-  
-  // Load gallery items
   loadGallery(room, currentUser);
 }
 
@@ -119,108 +114,6 @@ export function closeGallery() {
   
   const galleryContent = document.getElementById('galleryContent');
   galleryContent.innerHTML = '';
-  
-  // Stop particle animation if it exists
-  if (window.galleryAnimationFrame) {
-    cancelAnimationFrame(window.galleryAnimationFrame);
-    window.galleryAnimationFrame = null;
-  }
-}
-
-/**
- * Initialize the particle system for the gallery
- */
-function initParticleSystem() {
-  const canvas = document.getElementById('particle-canvas');
-  if (!canvas) return;
-  
-  const ctx = canvas.getContext('2d');
-  canvas.width = canvas.parentElement.clientWidth;
-  canvas.height = canvas.parentElement.clientHeight;
-  
-  const particles = [];
-  const particleColors = ["#9969ff", "#ff69a1", "#69b4ff", "#ff9f69"];
-  
-  // Create initial particles
-  for (let i = 0; i < 50; i++) {
-    createParticle(
-      Math.random() * canvas.width,
-      Math.random() * canvas.height
-    );
-  }
-  
-  function createParticle(x, y, isBurst = false) {
-    const color = particleColors[
-      Math.floor(Math.random() * particleColors.length)
-    ];
-    
-    particles.push({
-      x,
-      y,
-      size: Math.random() * 4 + 1,
-      color,
-      speedX: (Math.random() - 0.5) * (isBurst ? 8 : 1),
-      speedY: (Math.random() - 0.5) * (isBurst ? 8 : 1),
-      life: 100,
-      maxLife: 100
-    });
-  }
-  
-  function animateParticles() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    
-    // Update and draw particles
-    for (let i = 0; i < particles.length; i++) {
-      const p = particles[i];
-      
-      // Update position
-      p.x += p.speedX;
-      p.y += p.speedY;
-      
-      // Slowly reduce speed
-      p.speedX *= 0.99;
-      p.speedY *= 0.99;
-      
-      // Reduce life
-      p.life--;
-      
-      // Calculate opacity based on life
-      const opacity = p.life / p.maxLife;
-      
-      // Draw
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fillStyle = `${p.color}${Math.floor(opacity * 255)
-        .toString(16)
-        .padStart(2, "0")}`;
-      ctx.fill();
-      
-      // Remove dead particles
-      if (p.life <= 0) {
-        particles.splice(i, 1);
-        i--;
-        
-        // Create new background particle to maintain density
-        if (particles.length < 50) {
-          createParticle(
-            Math.random() * canvas.width,
-            Math.random() * canvas.height
-          );
-        }
-      }
-    }
-    
-    window.galleryAnimationFrame = requestAnimationFrame(animateParticles);
-  }
-  
-  // Start animation
-  animateParticles();
-  
-  // Handle resize
-  window.addEventListener("resize", () => {
-    canvas.width = canvas.parentElement.clientWidth;
-    canvas.height = canvas.parentElement.clientHeight;
-  });
 }
 
 /**
@@ -242,7 +135,7 @@ async function loadGallery(room, currentUser) {
       return;
     }
 
-    displayGalleryCards(charts, currentUser, room);
+    displayGalleryItems(charts, currentUser, room);
 
   } catch (error) {
     console.error('Error loading gallery:', error);
@@ -251,10 +144,10 @@ async function loadGallery(room, currentUser) {
 }
 
 /**
- * Displays the gallery items as flip cards.
+ * Displays the gallery items in the modal with expandable card functionality.
  * @param {Array} charts - Array of chart objects from the database.
  */
-function displayGalleryCards(charts, currentUser, room) {
+function displayGalleryItems(charts, currentUser, room) {
   const galleryContent = document.getElementById('galleryContent');
   
   if (!charts || charts.length === 0) {
@@ -275,127 +168,171 @@ function displayGalleryCards(charts, currentUser, room) {
       return;
     }
 
-    // Create card element
-    const cardElement = document.createElement('div');
-    cardElement.className = 'gallery-card';
-    cardElement.dataset.chartId = chart.id;
-    
-    // Get chart data
+    const item = document.createElement('div');
+    item.className = 'gallery-item';
+    item.dataset.chartId = chart.id;
+
     const createdAt = new Date(chart.created_at || chart.timestamp || Date.now());
     const formattedDate = createdAt.toLocaleString(undefined, {
       dateStyle: 'medium',
       timeStyle: 'short'
     });
-    
+
     const isLiked = currentUser && chart.liked_by && chart.liked_by.includes(currentUser.id);
     const likeCount = chart.likes || 0;
     const previewImage = chart.previewImage || 'https://via.placeholder.com/300?text=No+Preview';
-    
-    // Get level 1 facts (if available)
-    let level1Facts = [];
-    if (chart.data && Array.isArray(chart.data)) {
-      const level1 = chart.data.find(level => level.depth === 1);
-      if (level1 && Array.isArray(level1.facts)) {
-        level1Facts = level1.facts.map(fact => fact.name).filter(Boolean);
-      }
-    }
-    
-    cardElement.innerHTML = `
-      <div class="card-face card-back">
-        <div class="card-title">${chart.topic || 'Untitled Iceberg'}</div>
-        <div class="card-username">by ${chart.username || 'anonymous'}</div>
-        <div class="card-preview" style="background-image: url('${previewImage}')"></div>
-        <div class="like-count">
-          <span class="like-heart">${isLiked ? '❤️' : '🤍'}</span>
-          <span>${likeCount}</span>
+    const factCount = chart.factCount || (chart.data ? chart.data.reduce((count, level) => count + (level.facts?.length || 0), 0) : '?');
+
+    item.innerHTML = `
+      <div class="gallery-item-header">
+        <div class="gallery-img">
+          <img src="${previewImage}" alt="Preview for ${chart.topic || 'Untitled'}" loading="lazy">
         </div>
-        <div class="card-date">${formattedDate}</div>
-      </div>
-      <div class="card-face card-front">
-        <div class="card-title">${chart.topic || 'Untitled Iceberg'}</div>
-        <div class="card-description">${chart.description || `A ${chart.type || 'custom'} iceberg with ${chart.levels || '?'} levels`}</div>
-        
-        ${level1Facts.length > 0 ? `
-          <div class="card-facts">
-            ${level1Facts.map(fact => `<div class="card-fact">${fact}</div>`).join('')}
+        <div class="gallery-info-box">
+          <h3 class="gallery-title">${chart.topic || 'Untitled Iceberg'}</h3>
+          <p class="gallery-description">${chart.description || `${chart.levels || '?'} levels of ${chart.type || 'custom'} content.`}</p>
+          <p class="gallery-info">Type: ${chart.type || 'custom'} | Levels: ${chart.levels || '?'} | Facts: ${factCount}</p>
+          <p class="gallery-info">Created: ${formattedDate}</p>
+          <p class="gallery-info">By: <span class="gallery-username">${chart.username || 'anonymous'}</span></p>
+          <div class="gallery-actions">
+            <div class="gallery-likes">
+              <button class="like-button ${isLiked ? 'liked' : ''}" data-id="${chart.id}" aria-label="Like chart" ${!currentUser ? 'disabled' : ''}>
+                ${isLiked ? '❤️' : '🤍'}
+              </button>
+              <span class="like-count">${likeCount}</span>
+            </div>
+            <div class="button-wrap gallery-button">
+              <button class="view-chart-btn" data-id="${chart.id}">
+                <span>View Chart</span>
+              </button>
+              <div class="button-shadow"></div>
+            </div>
+            <div class="button-wrap gallery-button">
+              <button class="toggle-details-btn" data-id="${chart.id}">
+                <span>Show Details</span>
+              </button>
+              <div class="button-shadow"></div>
+            </div>
           </div>
-        ` : ''}
-        
-        <div class="card-actions">
-          <button class="card-button view-chart-btn">View Chart</button>
-          <button class="card-button like-btn">${isLiked ? 'Unlike' : 'Like'}</button>
+        </div>
+      </div>
+      <div class="gallery-item-details" style="display: none;">
+        <div class="gallery-details-content">
+          <div class="gallery-details-loading">Loading details...</div>
         </div>
       </div>
     `;
 
+    galleryContent.appendChild(item);
+
     // Add event listeners
-    cardElement.addEventListener('click', function(e) {
-      // Don't flip if clicking on a button
-      if (e.target.tagName === 'BUTTON') return;
-      
-      // Toggle flipped state
-      this.classList.toggle('flipped');
-      
-      // Create sparkle effect
-      createSparkleEffect(e.clientX, e.clientY);
-    });
-    
-    const viewButton = cardElement.querySelector('.view-chart-btn');
-    viewButton.addEventListener('click', () => loadChart(chart));
-    
     if (currentUser) {
-      const likeButton = cardElement.querySelector('.like-btn');
+      const likeButton = item.querySelector('.like-button');
       likeButton.addEventListener('click', () => toggleLike(chart.id, likeButton, room, currentUser));
     }
 
-    galleryContent.appendChild(cardElement);
+    const viewButton = item.querySelector('.view-chart-btn');
+    viewButton.addEventListener('click', () => loadChart(chart));
+
+    const toggleButton = item.querySelector('.toggle-details-btn');
+    toggleButton.addEventListener('click', () => toggleChartDetails(chart.id, room));
   });
 }
 
 /**
- * Creates sparkle effect at the specified coordinates
+ * Toggles the detailed view of a chart in the gallery
  */
-function createSparkleEffect(x, y) {
-  // Create particles burst
-  const canvas = document.getElementById('particle-canvas');
-  if (!canvas) return;
+async function toggleChartDetails(chartId, room) {
+  const item = document.querySelector(`.gallery-item[data-chart-id="${chartId}"]`);
+  if (!item) return;
+
+  const detailsSection = item.querySelector('.gallery-item-details');
+  const toggleButton = item.querySelector('.toggle-details-btn span');
   
-  const rect = canvas.getBoundingClientRect();
-  const canvasX = x - rect.left;
-  const canvasY = y - rect.top;
-  
-  // Create sparkles
-  for (let i = 0; i < 15; i++) {
-    const sparkle = document.createElement('div');
-    sparkle.className = 'magical-sparkle';
+  if (detailsSection.style.display === 'none') {
+    // Show details
+    detailsSection.style.display = 'block';
+    toggleButton.textContent = 'Hide Details';
     
-    // Random position around the click point
-    const angle = Math.random() * Math.PI * 2;
-    const distance = Math.random() * 30;
-    const posX = x + Math.cos(angle) * distance;
-    const posY = y + Math.sin(angle) * distance;
+    const detailsContent = detailsSection.querySelector('.gallery-details-content');
     
-    // Set position
-    sparkle.style.left = `${posX}px`;
-    sparkle.style.top = `${posY}px`;
-    
-    // Random colors
-    const colors = ['#9969ff', '#ff69a1', '#69b4ff', '#ffeb3b'];
-    sparkle.style.background = colors[Math.floor(Math.random() * colors.length)];
-    
-    // Random size
-    const size = Math.random() * 8 + 3;
-    sparkle.style.width = `${size}px`;
-    sparkle.style.height = `${size}px`;
-    
-    // Add to DOM
-    document.body.appendChild(sparkle);
-    
-    // Remove after animation
-    setTimeout(() => {
-      sparkle.remove();
-    }, 1000);
+    // Load data if not already loaded
+    if (detailsContent.classList.contains('gallery-details-loading') || 
+        detailsContent.querySelector('.gallery-details-loading')) {
+      
+      try {
+        const chart = await room.collection('iceberg_charts').get(chartId);
+        if (!chart || !chart.data || !Array.isArray(chart.data)) {
+          throw new Error("Chart data not found or invalid");
+        }
+        
+        renderChartDetails(chart, detailsContent);
+      } catch (error) {
+        console.error("Error loading chart details:", error);
+        detailsContent.innerHTML = '<p class="error-message">Failed to load chart details. Please try again.</p>';
+      }
+    }
+  } else {
+    // Hide details
+    detailsSection.style.display = 'none';
+    toggleButton.textContent = 'Show Details';
   }
+}
+
+/**
+ * Renders the chart details inside the expanded card
+ */
+function renderChartDetails(chart, container) {
+  if (!chart || !chart.data || !Array.isArray(chart.data)) {
+    container.innerHTML = '<p class="error-message">No data available for this chart</p>';
+    return;
+  }
+
+  let detailsHTML = `
+    <div class="gallery-details-header">
+      <h3>${chart.topic || 'Untitled Iceberg'} - Complete Data</h3>
+    </div>
+    <div class="gallery-details-body">
+  `;
+
+  chart.data.forEach(level => {
+    detailsHTML += `
+      <div class="gallery-level">
+        <h4 class="gallery-level-title">Level ${level.depth}: ${level.title || `Level ${level.depth}`}</h4>
+        <div class="gallery-level-facts">
+    `;
+
+    if (level.facts && level.facts.length > 0) {
+      level.facts.forEach(fact => {
+        const imageUrl = fact.imageURL || 'https://via.placeholder.com/150?text=No+Image';
+        detailsHTML += `
+          <div class="gallery-fact">
+            <h5>${fact.name || 'Unnamed Fact'}</h5>
+            <div class="gallery-fact-content">
+              <img src="${imageUrl}" alt="${fact.name || 'Fact image'}" class="gallery-fact-image">
+              <div class="gallery-fact-text">
+                <p><strong>Description:</strong> ${fact.description || 'No description available.'}</p>
+                <p><strong>Significance:</strong> ${fact.significance || 'No significance noted.'}</p>
+                ${fact.controversy ? `<p><strong>Controversy:</strong> ${fact.controversy}</p>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      });
+    } else {
+      detailsHTML += `<p class="no-facts-message">No facts available for this level</p>`;
+    }
+
+    detailsHTML += `
+        </div>
+      </div>
+    `;
+  });
+
+  detailsHTML += `</div>`;
+  
+  container.innerHTML = detailsHTML;
+  container.classList.remove('gallery-details-loading');
 }
 
 /**
@@ -423,12 +360,14 @@ async function toggleLike(chartId, button, room, currentUser) {
       // Unlike
       likedBy = likedBy.filter(id => id !== currentUserId);
       likes = Math.max(0, likes - 1);
-      button.textContent = 'Like';
+      button.textContent = '🤍';
+      button.classList.remove('liked');
     } else {
       // Like
       likedBy.push(currentUserId);
       likes++;
-      button.textContent = 'Unlike';
+      button.textContent = '❤️';
+      button.classList.add('liked');
     }
 
     // Update the chart in the database
@@ -437,28 +376,17 @@ async function toggleLike(chartId, button, room, currentUser) {
       likes: likes
     });
 
-    // Update card display
-    const card = button.closest('.gallery-card');
-    const heartIcon = card.querySelector('.like-heart');
-    const likeCountElement = card.querySelector('.like-count span:last-child');
-    
-    if (heartIcon) {
-      heartIcon.textContent = isCurrentlyLiked ? '🤍' : '❤️';
-    }
-    
-    if (likeCountElement) {
+    // Update the like count display immediately
+    const likeCountElement = button.nextElementSibling;
+    if (likeCountElement && likeCountElement.classList.contains('like-count')) {
       likeCountElement.textContent = likes;
     }
-    
-    // Create sparkle effect on like interaction
-    createSparkleEffect(
-      button.offsetLeft + button.offsetWidth / 2,
-      button.offsetTop + button.offsetHeight / 2
-    );
 
   } catch (error) {
     console.error('Error toggling like:', error);
     alert('Error updating like status: ' + error.message);
+    // Revert button state on error
+    button.textContent = button.classList.contains('liked') ? '❤️' : '🤍';
   } finally {
     button.disabled = false;
   }

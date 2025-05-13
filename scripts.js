@@ -1,6 +1,6 @@
 // Main application logic
 import { setupUI, updatePlaceholder, toggleButtonState, setProgress, resetProgress } from './modules/ui.js';
-import { generateIceberg, loadChart } from './modules/icebergGeneration.js';
+import { generateIceberg } from './modules/icebergGeneration.js';
 import { downloadAllResearch } from './modules/download.js';
 import { saveToGallery, openGallery, closeGallery } from './modules/gallery.js';
 import { getCurrentUser } from './modules/user.js';
@@ -29,10 +29,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Initialize jQuery behavior for the progress bar if jQuery is available
   if (typeof $ !== 'undefined') {
     $("#generateBtn").click(function() {
-      $('#progressBar').removeClass('timelapse');
-      setTimeout(function() {
-        $('#progressBar').addClass('timelapse');
-      }, 500);
+      const progressBarShrinker = $('#progressBar.shrinker');
+      if(progressBarShrinker.length) {
+        progressBarShrinker.removeClass('timelapse');
+        setTimeout(function() {
+          progressBarShrinker.addClass('timelapse');
+        }, 100);
+      }
     });
   }
 
@@ -47,86 +50,106 @@ document.addEventListener('DOMContentLoaded', async () => {
       // Test the collection access
       try {
         const testCollection = await room.collection('iceberg_charts').getList();
-        console.log(`Collection access successful, found ${testCollection.length} items`);
+        console.log(`Collection 'iceberg_charts' access successful, found ${testCollection.length} items`);
       } catch (collectionError) {
-        console.error("Error accessing collection:", collectionError);
-        alert("Warning: Gallery features may not work properly due to database access issues.");
+        console.error("Error accessing collection 'iceberg_charts':", collectionError);
+        alert("Warning: Gallery features may not work properly due to database access issues with 'iceberg_charts'.");
       }
       
       currentUser = await getCurrentUser(room);
       console.log("Current user:", currentUser);
+      if(saveToGalleryBtn) saveToGalleryBtn.disabled = false;
+      if(viewGalleryBtn) viewGalleryBtn.disabled = false;
+
     } else {
       console.warn("WebsimSocket not found. Gallery and advanced AI features might be limited.");
       currentUser = { username: "local_user", id: "local_" + Date.now() };
-      saveToGalleryBtn.disabled = true;
-      viewGalleryBtn.disabled = true;
-      saveToGalleryBtn.title = "Gallery requires Websim connection.";
-      viewGalleryBtn.title = "Gallery requires Websim connection.";
+      if(saveToGalleryBtn) {
+        saveToGalleryBtn.disabled = true;
+        saveToGalleryBtn.title = "Gallery requires Websim connection.";
+      }
+      if(viewGalleryBtn) {
+        viewGalleryBtn.disabled = true;
+        viewGalleryBtn.title = "Gallery requires Websim connection.";
+      }
     }
   } catch (error) {
     console.error("Error initializing WebsimSocket:", error);
     alert("Warning: Gallery features may not work properly due to connection issues.");
     currentUser = { username: "local_user", id: "local_" + Date.now() };
-    saveToGalleryBtn.disabled = true;
-    viewGalleryBtn.disabled = true;
+    if(saveToGalleryBtn) saveToGalleryBtn.disabled = true;
+    if(viewGalleryBtn) viewGalleryBtn.disabled = true;
   }
 
   // Set initial UI state
   setupUI();
   updatePlaceholder(topicType);
-  saveToGalleryBtn.disabled = true;
   
   // Check local storage for last topic
   const lastTopic = localStorage.getItem('lastTopic');
-  if (lastTopic) {
+  if (lastTopic && categoryInput) {
     categoryInput.value = lastTopic;
   }
 
   // Event Listeners
-  generateBtn.addEventListener('click', () => {
-    generateIceberg(categoryInput.value.trim(), topicType.value, parseInt(levelCount.value), quickMode, room, icebergData);
-  });
-  
-  downloadBtn.addEventListener('click', () => {
-    downloadAllResearch(categoryInput.value.trim(), icebergData, topicType.value);
-  });
-  
-  topicType.addEventListener('change', () => updatePlaceholder(topicType));
-  
-  categoryInput.addEventListener('keyup', (e) => {
-    if (e.key === 'Enter') {
+  if (generateBtn) {
+    generateBtn.addEventListener('click', () => {
       generateIceberg(categoryInput.value.trim(), topicType.value, parseInt(levelCount.value), quickMode, room, icebergData);
-    }
-  });
+    });
+  }
   
-  quickModeCheckbox.addEventListener('change', () => {
-    quickMode = quickModeCheckbox.checked;
-  });
+  if (downloadBtn) {
+    downloadBtn.addEventListener('click', () => {
+      downloadAllResearch(categoryInput.value.trim(), window.icebergApp.icebergData, topicType.value);
+    });
+  }
+  
+  if (topicType) topicType.addEventListener('change', () => updatePlaceholder(topicType));
+  
+  if (categoryInput) {
+    categoryInput.addEventListener('keyup', (e) => {
+      if (e.key === 'Enter') {
+        generateIceberg(categoryInput.value.trim(), topicType.value, parseInt(levelCount.value), quickMode, room, icebergData);
+      }
+    });
+  }
+  
+  if (quickModeCheckbox) {
+    quickModeCheckbox.addEventListener('change', () => {
+      quickMode = quickModeCheckbox.checked;
+    });
+  }
 
-  // Gallery Listeners (try to enable even if initial WebsimSocket setup had issues)
-  saveToGalleryBtn.addEventListener('click', () => {
-    if (!room) {
-      alert("Gallery feature requires Websim connection. Please reload the page and try again.");
-      return;
-    }
-    saveToGallery(categoryInput.value.trim(), topicType.value, levelCount.value, icebergData, room, currentUser);
-  });
+  // Gallery Listeners
+  if (saveToGalleryBtn) {
+    saveToGalleryBtn.addEventListener('click', () => {
+      if (!room) {
+        alert("Gallery feature requires Websim connection. Please reload the page and try again.");
+        return;
+      }
+      saveToGallery(categoryInput.value.trim(), topicType.value, levelCount.value, window.icebergApp.icebergData, room, currentUser);
+    });
+  }
   
-  viewGalleryBtn.addEventListener('click', () => {
-    if (!room) {
-      alert("Gallery feature requires Websim connection. Please reload the page and try again.");
-      return;
-    }
-    openGallery(room, currentUser);
-  });
+  if (viewGalleryBtn) {
+    viewGalleryBtn.addEventListener('click', () => {
+      if (!room) {
+        alert("Gallery feature requires Websim connection. Please reload the page and try again.");
+        return;
+      }
+      openGallery(room, currentUser);
+    });
+  }
   
-  closeButton.addEventListener('click', closeGallery);
+  if (closeButton) closeButton.addEventListener('click', closeGallery);
   
-  window.addEventListener('click', (e) => {
-    if (e.target === galleryModal) {
-      closeGallery();
-    }
-  });
+  if (galleryModal) {
+    window.addEventListener('click', (e) => {
+      if (e.target === galleryModal) {
+        closeGallery();
+      }
+    });
+  }
   
   // Make necessary functions and data available to other modules
   window.icebergApp = {
@@ -135,8 +158,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     room,
     quickMode,
     setIcebergData(data) {
-      icebergData = data;
+      icebergData = data; 
+      window.icebergApp.icebergData = data;
+      if (saveToGalleryBtn && room && data && data.length > 0) {
+        saveToGalleryBtn.disabled = false;
+      } else if (saveToGalleryBtn) {
+        saveToGalleryBtn.disabled = true;
+      }
       return icebergData;
-    }
+    },
   };
+  window.icebergApp.setIcebergData(icebergData);
 });

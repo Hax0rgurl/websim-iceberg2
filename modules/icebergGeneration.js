@@ -1,5 +1,6 @@
 import { toggleButtonState, setProgress, resetProgress, displayIceberg } from './ui.js';
 import { fetchIcebergData, fetchAllImages } from './api.js';
+import { getLevelTitle as getIcebergLevelTitle } from './utils/icebergUtils.js';
 
 /**
  * Generates the iceberg chart based on user input.
@@ -85,7 +86,7 @@ export function generateResearchText(levelsData, type, topic) {
   const researchTextEl = document.getElementById('researchText');
   
   const researchContent = levelsData.reduce((acc, level) => {
-    acc += `\n=== Level ${level.depth} - ${getLevelTitle(level.depth, type)} ===\n\n`;
+    acc += `\n=== Level ${level.depth} - ${getIcebergLevelTitle(level.depth, type)} ===\n\n`;
     if (level.facts && Array.isArray(level.facts)) {
       level.facts.forEach(fact => {
         acc += `--- ${fact.name} ---\n`;
@@ -109,7 +110,8 @@ export function generateResearchText(levelsData, type, topic) {
 
 /**
  * Loads a selected chart from the gallery into the main interface.
- * @param {object} chart - The chart object data.
+ * THIS FUNCTION IS LIKELY OBSOLETE with the new gallery card detail view.
+ * Kept for reference or if direct main page loading is reinstated.
  */
 export function loadChart(chart) {
   const categoryInput = document.getElementById('categoryInput');
@@ -157,46 +159,4 @@ export function loadChart(chart) {
   chartContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   alert(`Loaded iceberg: "${chart.topic || 'Untitled'}"`);
-}
-
-function getLevelTitle(depth, type) {
-  // Define title sets
-  const dangerTitles = {
-    low: ['Surface Skim', 'Shallow Concerns', 'Known Hazards', 'Documented Dangers', 'Serious Incidents'],
-    mid: ['High Risk Zones', 'Critical Events', 'Deadly Occurrences', 'Catastrophic Failures', 'Widespread Disasters'],
-    high: ['Existential Threats', 'Unprecedented Calamities', 'Nightmarish Realities', 'Civilization Enders?', 'Beyond Comprehension'],
-    abyss: ['Theoretical Maximums', 'Cosmic Horrors', 'Reality Breakers', 'Ultimate Annihilation', 'The Final Event']
-  };
-  
-  const mysteryTitles = {
-    low: ['Common Knowledge', 'Widely Known', 'Discussed Online', 'Lesser Known Facts', 'Hidden Details'],
-    mid: ['Obscure Information', 'Niche Communities', 'Lost Media', 'Unverified Accounts', 'Urban Legends'],
-    high: ['Cryptic Clues', 'Deep Web Rumors', 'Forbidden Knowledge', 'Cover-ups & Conspiracies', 'Unexplained Phenomena'],
-    abyss: ['Eldritch Secrets', 'Alternate Realities?', 'Beyond Human Understanding', 'The True Abyss', '???']
-  };
-  
-  const customTitles = {
-    low: ['Surface Level', 'Commonly Found', 'Well Documented', 'Intermediate Knowledge', 'Specialist Area'],
-    mid: ['Advanced Topics', 'Expert Findings', 'Rare Occurrences', 'Obscure Examples', 'Highly Specific Cases'],
-    high: ['Cutting Edge', 'Experimental Data', 'Theoretical Concepts', 'Forgotten History', 'Barely Documented'],
-    abyss: ['Lost Knowledge', 'Unverified Reports', 'Single Source Claims', 'Pure Speculation', 'The Fringe']
-  };
-
-  let titleSet;
-  if (type === 'danger') titleSet = dangerTitles;
-  else if (type === 'mystery') titleSet = mysteryTitles;
-  else titleSet = customTitles;
-
-  const maxDepth = 20;
-  const sectionSize = 5;
-  let section;
-  let index = (depth - 1) % sectionSize;
-
-  if (depth <= 5) section = 'low';
-  else if (depth <= 10) section = 'mid';
-  else if (depth <= 15) section = 'high';
-  else if (depth <= maxDepth) section = 'abyss';
-  else return `Level ${depth}`;
-
-  return titleSet[section][index] || `Level ${depth}`;
 }
