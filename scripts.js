@@ -1,6 +1,6 @@
 // Main application logic
 import { setupUI, updatePlaceholder as updatePlaceholderUI, toggleButtonState, setProgress, resetProgress, showNotification } from './modules/ui.js'; 
-import { generateIceberg, generateResearchText } from './modules/icebergGeneration.js';
+import { generateIceberg, generateResearchText, loadChart as loadChartFromIcebergGeneration } from './modules/icebergGeneration.js';
 import { saveToGallery, openGallery, closeGallery } from './modules/gallery.js';
 import { getCurrentUser } from './modules/user.js';
 import { createZipPackage } from './modules/exporters/zipExporter.js';
@@ -117,7 +117,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (saveToGalleryBtn) {
     saveToGalleryBtn.addEventListener('click', () => {
       if (!room) {
-        alert("Gallery feature requires Websim connection.");
+        showNotification("Gallery feature requires Websim connection.");
         return;
       }
       saveToGallery(categoryInput.value.trim(), topicType.value, levelCount.value, window.icebergApp.icebergData, room, currentUser);
@@ -127,7 +127,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (viewGalleryBtn) {
     viewGalleryBtn.addEventListener('click', () => {
       if (!room) {
-        alert("Gallery feature requires Websim connection.");
+        showNotification("Gallery feature requires Websim connection.");
         return;
       }
       openGallery(room, currentUser, icebergCardsInstanceGallery, (instance) => icebergCardsInstanceGallery = instance);
@@ -166,6 +166,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     updatePlaceholder: updatePlaceholderUI, 
   };
   window.icebergApp.setIcebergData(icebergDataGlobal);
+  // Make loadChart available globally for gallery cards or other modules if needed
+  window.icebergApp.loadChart = (chartData) => {
+    if (typeof loadChartFromIcebergGeneration === 'function') {
+      loadChartFromIcebergGeneration(chartData);
+    } else {
+      console.error("loadChart function not available.");
+      showNotification("Error: Could not load chart.");
+    }
+  };
 });
 
 /**
@@ -173,7 +182,7 @@ document.addEventListener('DOMContentLoaded', async () => {
  */
 async function downloadAllResearch(category, icebergData, currentTopicType, researchTextElement) {
   if (!category || !icebergData || icebergData.length === 0) {
-    alert('Please generate an iceberg chart first!');
+    showNotification('Please generate an iceberg chart first!');
     return;
   }
 
@@ -202,7 +211,7 @@ async function downloadAllResearch(category, icebergData, currentTopicType, rese
 
   } catch (error) {
     console.error('Error downloading research package:', error);
-    alert('Error creating download package: ' + error.message);
+    showNotification('Error creating download package: ' + error.message);
     setProgress(0);
   } finally {
     toggleButtonState(downloadButton, false, 'Download All');

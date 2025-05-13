@@ -2,6 +2,7 @@ import { createZipPackage } from './modules/exporters/zipExporter.js';
 import { triggerDownload, sanitizeFilename } from './modules/utils/fileUtils.js';
 import { getLevelTitle as getIcebergLevelTitle } from './modules/utils/icebergUtils.js'; // Renamed to avoid conflict
 import { generateResearchText } from './modules/icebergGeneration.js'; // Import canonical research text generator
+import { showNotification } from './modules/ui.js'; // Import showNotification
 
 class IcebergCards {
     constructor(room, currentUser) {
@@ -185,12 +186,12 @@ class IcebergCards {
 
     async downloadSelectedIceberg() {
         if (!this.selectedCardData) {
-            alert("No iceberg selected for download.");
+            showNotification("No iceberg selected for download.");
             return;
         }
         const { topic, data, type, levels } = this.selectedCardData; // Added 'levels'
         if (!data || data.length === 0) {
-            alert("This iceberg has no data to download.");
+            showNotification("This iceberg has no data to download.");
             return;
         }
         
@@ -204,7 +205,7 @@ class IcebergCards {
             triggerDownload(zipBlob, `${sanitizeFilename(topic)}_iceberg_website.zip`);
         } catch (error) {
             console.error("Error creating ZIP for gallery item:", error);
-            alert("Failed to create download package.");
+            showNotification("Failed to create download package.");
         } finally {
             this.downloadMessageBtn.textContent = "Download ZIP";
             this.downloadMessageBtn.disabled = false;

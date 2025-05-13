@@ -1,9 +1,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <link href="https://fonts.googleapis.com/css?family=Cinzel&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel&family=Inter:wght@400;500;700&family=Cormorant+Garamond:wght@300;400;600&display=swap" rel="stylesheet">
   <title>Ultra Iceberg Maker</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="gallery-styles.css">
@@ -204,7 +202,7 @@
     <p>Customize your iceberg chart:</p>
     <div class="controls">
       <div class="topic-selector">
-        <label>Topic Type:</label>
+        <label for="topicType">Topic Type:</label>
         <select id="topicType">
           <option value="custom">Custom</option>
           <option value="mystery">Mystery</option>
@@ -212,12 +210,12 @@
         </select>
       </div>
       <div class="level-selector">
-        <label>Number of Levels:</label>
+        <label for="levelCount">Number of Levels:</label>
         <input type="number" id="levelCount" min="3" max="20" value="5">
       </div>
     </div>
     <div class="button-group">
-      <input type="text" id="categoryInput" placeholder="Enter your topic...">
+      <input type="text" id="categoryInput" placeholder="Enter your topic..." aria-label="Iceberg Topic">
       <div class="button-wrap">
         <button id="generateBtn">
           <span>Generate</span>
@@ -290,12 +288,10 @@
     </div>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.6.0/jszip.min.js"></script> 
   <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
   <script type="importmap">
   {
     "imports": {
-      "jszip": "https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm"
     }
   }
   </script>
