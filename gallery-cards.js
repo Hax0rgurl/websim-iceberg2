@@ -1,6 +1,7 @@
 import { createZipPackage } from './modules/exporters/zipExporter.js';
 import { triggerDownload, sanitizeFilename } from './modules/utils/fileUtils.js';
 import { getLevelTitle as getIcebergLevelTitle } from './modules/utils/icebergUtils.js'; // Renamed to avoid conflict
+import { generateResearchText } from './modules/icebergGeneration.js'; // Import canonical research text generator
 
 class IcebergCards {
     constructor(room, currentUser) {
@@ -187,25 +188,18 @@ class IcebergCards {
             alert("No iceberg selected for download.");
             return;
         }
-        const { topic, data, type } = this.selectedCardData;
+        const { topic, data, type, levels } = this.selectedCardData; // Added 'levels'
         if (!data || data.length === 0) {
             alert("This iceberg has no data to download.");
             return;
         }
         
-        // Generate research text for the zip package (simplified)
-        let researchContent = `Iceberg: ${topic}\nType: ${type}\n\n`;
-        data.forEach(level => {
-            researchContent += `\n=== Level ${level.depth} - ${getIcebergLevelTitle(level.depth, type)} ===\n`;
-            level.facts.forEach(fact => {
-                researchContent += `\n-- ${fact.name} --\nDescription: ${fact.description}\nSignificance: ${fact.significance}\n`;
-                if (fact.controversy) researchContent += `Controversy: ${fact.controversy}\n`;
-            });
-        });
+        const researchContent = generateResearchText(data, type, topic);
 
         try {
             this.downloadMessageBtn.textContent = "Packaging...";
             this.downloadMessageBtn.disabled = true;
+            const actualLevels = levels || data.length; 
             const zipBlob = await createZipPackage(topic, data, type, researchContent, (progress) => console.log(`Zip progress: ${progress}%`));
             triggerDownload(zipBlob, `${sanitizeFilename(topic)}_iceberg_website.zip`);
         } catch (error) {
@@ -217,7 +211,6 @@ class IcebergCards {
         }
     }
     
-
     createMagicalEffect(element) {
         if (!document.body.contains(element)) return; // Element might be removed
         const rect = element.getBoundingClientRect();
