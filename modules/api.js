@@ -142,24 +142,49 @@ export async function generateIcebergData(topic, type, levels) {
       throw new Error("AI response is missing the 'levels' array or has an invalid structure.");
     }
     
-    const result = { levels: parsedResult.levels };
-    if (result.levels.length < levels) {
-      console.warn(`AI returned ${result.levels.length} levels, requested ${levels}.`);
-      result.adjustedLevels = result.levels.length;
-    }
-
-    // Basic validation
-    result.levels.forEach(level => {
-      if (typeof level.depth !== 'number' || !Array.isArray(level.facts) || level.facts.length !== 3) { // Expecting 3 facts
-        console.warn("Invalid level structure or fact count found:", level);
-        // Potentially try to fix or normalize data here if necessary
+    // Enforce facts per level and validate structure
+    const validatedAndTrimmedLevels = parsedResult.levels.map(level => {
+      if (!level || typeof level.depth !== 'number' || !Array.isArray(level.facts)) {
+        console.warn("Invalid level structure received from AI, skipping level:", level);
+        return null; // This level will be filtered out later
       }
-      level.facts.forEach(fact => {
-        if (!fact.name || !fact.description || !fact.significance || !fact.imagePrompt) {
-          console.warn("Fact missing required fields:", fact);
-        }
-      });
-    });
+      
+      // Filter for facts that have the essential fields and trim to max 3 facts
+      const validFacts = level.facts.filter(fact => 
+        fact && 
+        typeof fact.name === 'string' && fact.name.trim() !== '' &&
+        typeof fact.description === 'string' && fact.description.trim() !== '' &&
+        typeof fact.significance === 'string' && fact.significance.trim() !== '' &&
+        typeof fact.imagePrompt === 'string' && fact.imagePrompt.trim() !== ''
+      ).slice(0, 3); // Take only the first 3 valid facts
+
+      if (validFacts.length < level.facts.length && level.facts.length > 3) {
+          console.warn(`Level ${level.depth} from AI had ${level.facts.length} facts, trimmed to ${validFacts.length} valid facts (max 3).`);
+      } else if (validFacts.length < 3 && level.facts.length >= 3) {
+          console.warn(`Level ${level.depth} from AI had ${level.facts.length} facts, but only ${validFacts.length} were considered valid. Expected 3.`);
+      } else if (validFacts.length < 3 && level.facts.length < 3) {
+           console.warn(`Level ${level.depth} from AI provided ${level.facts.length} facts, and ${validFacts.length} were valid. Expected 3.`);
+      }
+      
+      return {
+        ...level, // Keep original level depth and title
+        facts: validFacts 
+      };
+    }).filter(level => level !== null && level.facts.length > 0); // Remove any levels that became null or empty after validation
+
+    const result = { levels: validatedAndTrimmedLevels };
+    
+    if (result.levels.length < parsedResult.levels.length) { 
+        console.warn(`After validation and trimming facts, number of valid levels is ${result.levels.length}, originally ${parsedResult.levels.length} from AI. Some levels might have been removed due to lacking valid facts.`);
+    }
+    
+    // Report if AI returned fewer levels than requested initially
+    if (parsedResult.levels.length < levels) {
+      console.warn(`AI returned ${parsedResult.levels.length} levels (before validation), requested ${levels}.`);
+      // adjustedLevels refers to the number of *levels*, not facts per level.
+      // If our validation reduces the number of levels further, that's a quality issue with AI response.
+      result.adjustedLevels = result.levels.length; 
+    }
     
     return result;
 
@@ -167,13 +192,11 @@ export async function generateIcebergData(topic, type, levels) {
     console.error("Error calling LLM API (generateIcebergData):", error);
      if (levels > 5 && (error.message.includes('token') || error.message.includes('limit') || error.message.includes('capacity') || error.message.includes('size'))) {
       console.warn(`AI error suggests complexity/size issue. Retrying with ${Math.max(3, Math.min(5, levels - 2))} levels.`);
-      const adjustedLevels = Math.max(3, Math.min(5, levels - 2));
-      // Ensure this recursive call also returns the { levels: Array, adjustedLevels?: number } structure
-      const retryResult = await generateIcebergData(topic, type, adjustedLevels);
-      // If the retry itself adjusted levels, use that. Otherwise, set based on this attempt.
+      const adjustedLevelsOnRetry = Math.max(3, Math.min(5, levels - 2));
+      const retryResult = await generateIcebergData(topic, type, adjustedLevelsOnRetry);
       return { 
         levels: retryResult.levels, 
-        adjustedLevels: retryResult.adjustedLevels !== undefined ? retryResult.adjustedLevels : adjustedLevels
+        adjustedLevels: retryResult.adjustedLevels !== undefined ? retryResult.adjustedLevels : adjustedLevelsOnRetry
       };
     }
     throw new Error(`AI API Error: ${error.message}`);
