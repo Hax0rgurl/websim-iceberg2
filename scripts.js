@@ -1,9 +1,10 @@
 // Main application logic
-import { setupUI, updatePlaceholder as updatePlaceholderUI, toggleButtonState, setProgress, resetProgress } from './modules/ui.js'; 
-import { generateIceberg } from './modules/icebergGeneration.js';
-import { downloadAllResearch } from './modules/downloads/icebergDownloader.js'; 
+import { setupUI, updatePlaceholder as updatePlaceholderUI, toggleButtonState, setProgress, resetProgress, showNotification } from './modules/ui.js'; 
+import { generateIceberg, generateResearchText } from './modules/icebergGeneration.js';
 import { saveToGallery, openGallery, closeGallery } from './modules/gallery.js';
 import { getCurrentUser } from './modules/user.js';
+import { createZipPackage } from './modules/exporters/zipExporter.js';
+import { sanitizeFilename, triggerDownload } from './modules/utils/fileUtils.js';
 
 // Global state
 let icebergDataGlobal = []; 
@@ -20,6 +21,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const downloadBtn = document.getElementById('downloadBtn');
   const topicType = document.getElementById('topicType');
   const levelCount = document.getElementById('levelCount');
+  const researchTextEl = document.getElementById('researchText'); 
   const saveToGalleryBtn = document.getElementById('saveToGalleryBtn');
   const viewGalleryBtn = document.getElementById('viewGalleryBtn');
   const galleryModal = document.getElementById('galleryModal');
@@ -91,7 +93,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   
   if (downloadBtn) {
     downloadBtn.addEventListener('click', () => {
-      downloadAllResearch(categoryInput.value.trim(), window.icebergApp.icebergData, topicType.value);
+      downloadAllResearch(categoryInput.value.trim(), window.icebergApp.icebergData, topicType.value, researchTextEl);
     });
   }
   
@@ -165,3 +167,46 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
   window.icebergApp.setIcebergData(icebergDataGlobal);
 });
+
+/**
+ * Creates a zip file containing the iceberg website and research text.
+ */
+async function downloadAllResearch(category, icebergData, currentTopicType, researchTextElement) {
+  if (!category || !icebergData || icebergData.length === 0) {
+    alert('Please generate an iceberg chart first!');
+    return;
+  }
+
+  const downloadButton = document.getElementById('downloadBtn');
+  
+  toggleButtonState(downloadButton, true, 'Packaging...');
+  resetProgress();
+
+  try {
+    let researchContent = researchTextElement.textContent;
+    if (!researchTextElement || !researchTextElement.textContent) {
+      console.warn("Research text element content is empty, re-generating for download.");
+      researchContent = generateResearchText(icebergData, currentTopicType, category);
+      if (researchTextElement) researchTextElement.textContent = researchContent;
+      else console.warn("researchTextEl not found, but research text generated for download.");
+    }
+    
+    if (!researchContent) { 
+        researchContent = generateResearchText(icebergData, currentTopicType, category);
+    }
+
+
+    const zipBlob = await createZipPackage(category, icebergData, currentTopicType, researchContent, setProgress);
+
+    triggerDownload(zipBlob, `${sanitizeFilename(category)}_iceberg_website.zip`);
+
+  } catch (error) {
+    console.error('Error downloading research package:', error);
+    alert('Error creating download package: ' + error.message);
+    setProgress(0);
+  } finally {
+    toggleButtonState(downloadButton, false, 'Download All');
+    setProgress(100); 
+    setTimeout(resetProgress, 1500);
+  }
+}
