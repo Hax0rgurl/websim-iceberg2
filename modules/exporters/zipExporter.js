@@ -8,7 +8,7 @@ import JSZip from 'jszip'; // Import JSZip
  * @param {Array} icebergData - The iceberg data array
  * @param {string} topicType - The type of iceberg
  * @param {string} researchContent - The text of the research
- * @param {Function} progressCallback - Function to update progress (0-100)
+ * @param {Function} progressCallback - Function to update progress
  * @returns {Promise<Blob>} - ZIP file as a blob
  */
 export async function createZipPackage(category, icebergData, topicType, researchContent, progressCallback) {
@@ -16,7 +16,7 @@ export async function createZipPackage(category, icebergData, topicType, researc
   const imgFolder = zip.folder('images');
   
   let numImagesToProcess = 0;
-  let imageCounter = 0; 
+  let imageCounter = 0; // Initialize a counter for unique image filenames
 
   if (icebergData && Array.isArray(icebergData)) {
     for (const level of icebergData) {
@@ -30,20 +30,16 @@ export async function createZipPackage(category, icebergData, topicType, researc
     }
   }
   
-  // HTML, CSS, Research text files + number of actual images
+  // HTML, CSS, Research text + number of images
   const totalOperations = 3 + numImagesToProcess; 
   let completedOperations = 0;
 
   const updateProgress = () => {
     completedOperations++;
-    let currentProgress = 0;
-    if (totalOperations > 0) {
-      currentProgress = (completedOperations / totalOperations) * 100;
-    } else if (completedOperations >= 3) { // Case where there are no images, but 3 text files
-      currentProgress = 100;
-    }
-    if (progressCallback) {
-      progressCallback(Math.min(100, currentProgress)); // Cap at 100%
+    if (progressCallback && totalOperations > 0) {
+      progressCallback((completedOperations / totalOperations) * 100);
+    } else if (progressCallback && totalOperations === 0) { 
+      progressCallback(100); 
     }
   };
 
@@ -59,12 +55,14 @@ export async function createZipPackage(category, icebergData, topicType, researc
               await addImageToZip(imgFolder, fact, imageCounter++);
               updateProgress();
             } catch (err) {
-              console.error(`Skipping image for "${fact.name || 'Unnamed fact'}" due to error: ${err.message}. Image URL: ${fact.imageURL}`);
-              fact.zippedImageFilename = null; 
+              console.error(`Skipping image for "${fact.name}" due to error: ${err.message}`);
+              fact.zippedImageFilename = null; // Ensure this is null so HTML exporter uses placeholder
               updateProgress(); // Still count as a processed operation (attempted image)
             }
           } else {
             fact.zippedImageFilename = null; 
+            // If it was a placeholder or no URL, it's not an image to process for progress in the same way,
+            // but we've "handled" it. If numImagesToProcess only counts actual URLs, this is fine.
           }
         }
       }
@@ -79,15 +77,12 @@ export async function createZipPackage(category, icebergData, topicType, researc
   zip.file("styles.css", stylesCSS);
   updateProgress();
   
-  // Ensure progress hits 100% if all operations are done (or if no operations were needed beyond base files)
-  if (progressCallback && completedOperations >= totalOperations) {
+  // Ensure progress hits 100% if all operations are done
+  if (progressCallback && completedOperations >= totalOperations && totalOperations > 0) {
       progressCallback(100);
-  } else if (progressCallback && totalOperations === 0 && completedOperations === 3) { // No images, 3 text files
-      progressCallback(100);
-  } else if (progressCallback && totalOperations === 3 && numImagesToProcess === 0 && completedOperations === 3){ //Explicitly check if all 3 text files are done
+  } else if (progressCallback && totalOperations === 0 && completedOperations === 3) {
       progressCallback(100);
   }
-
 
   return await zip.generateAsync({ type: 'blob', streamFiles: true });
 }
@@ -103,11 +98,11 @@ export async function createZipPackage(category, icebergData, topicType, researc
 async function addImageToZip(imgFolder, fact, imageIndex) {
   if (!fact.imageURL) {
     fact.zippedImageFilename = null;
-    console.warn(`Fact "${fact.name || 'Unnamed fact'}" has no imageURL. Skipping zip.`);
-    return; 
+    return; // No URL, nothing to process
   }
 
   try {
+    // Add a cache-busting parameter. Some CDNs or servers might ignore it.
     const imageUrlWithCacheBust = fact.imageURL.includes('?') 
         ? `${fact.imageURL}&_cachebust=${Date.now()}`
         : `${fact.imageURL}?_cachebust=${Date.now()}`;
@@ -119,46 +114,33 @@ async function addImageToZip(imgFolder, fact, imageIndex) {
     }
 
     const blob = await response.blob();
-    console.log(`Fetched image for "${fact.name || 'Unnamed fact'}": size ${blob.size} bytes, type ${blob.type}. URL: ${fact.imageURL}`);
 
-
+    // Check blob size before attempting to process
     const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB limit per image
-    if (blob.size === 0) {
-      console.warn(`Image for "${fact.name || 'Unnamed fact'}" is empty (0 bytes). Skipping. URL: ${fact.imageURL}`);
-      fact.zippedImageFilename = null;
-      return;
-    }
     if (blob.size > MAX_IMAGE_SIZE_BYTES) {
-      console.warn(`Image for "${fact.name || 'Unnamed fact'}" is too large (${(blob.size / 1024 / 1024).toFixed(2)}MB), skipping. URL: ${fact.imageURL}`);
+      console.warn(`Image for "${fact.name}" is too large (${(blob.size / 1024 / 1024).toFixed(2)}MB), skipping.`);
       fact.zippedImageFilename = null;
-      return; 
+      return; // Skip adding this large image
     }
     
-    let extension = 'jpg'; 
+    let extension = 'jpg'; // Default extension
     const type = blob.type.toLowerCase();
-    if (type.startsWith('image/')) { // More robust check for image types
-        extension = type.split('/')[1];
-        if (extension === 'jpeg') extension = 'jpg';
-        if (!['png', 'gif', 'webp', 'jpg'].includes(extension)) {
-            console.warn(`Unsupported image type "${type}" for fact "${fact.name}", defaulting to .jpg extension.`);
-            extension = 'jpg';
-        }
-    } else {
-        console.warn(`Blob type "${type}" for fact "${fact.name}" is not an image type, defaulting to .jpg extension.`);
-        extension = 'jpg';
-    }
-
+    if (type === 'image/png') extension = 'png';
+    else if (type === 'image/gif') extension = 'gif';
+    else if (type === 'image/webp') extension = 'webp';
+    else if (type === 'image/jpeg') extension = 'jpg';
+    // Add more types if necessary, or rely on default
 
     const baseFilename = sanitizeFilename(fact.name) || 'image';
     const filename = `${baseFilename}_${imageIndex}.${extension}`;
     
+    // Pass the blob directly to JSZip
     imgFolder.file(filename, blob, { binary: true }); 
-    fact.zippedImageFilename = filename; 
-    console.log(`Added "${filename}" to zip for fact "${fact.name || 'Unnamed fact'}".`);
+    fact.zippedImageFilename = filename; // Store the actual filename used in zip for HTML linking
 
   } catch (error) {
-    console.error(`Error processing image for "${fact.name || 'Unnamed fact'}" (URL: ${fact.imageURL}):`, error);
-    fact.zippedImageFilename = null; 
-    throw error; 
+    console.error(`Error fetching or adding image for "${fact.name}" (${fact.imageURL}):`, error);
+    fact.zippedImageFilename = null; // Ensure it's null on error
+    throw error; // Re-throw to be caught by createZipPackage if necessary for global error handling
   }
 }

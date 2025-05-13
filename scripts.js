@@ -13,9 +13,6 @@ let quickMode = false;
 let room;
 let icebergCardsInstanceGallery = null; 
 
-// Note: This application does not intentionally use or initialize any audio features.
-// Any AudioContext warnings observed in the console are likely from the underlying Websim platform.
-
 // Initialize the application
 document.addEventListener('DOMContentLoaded', async () => {
   // DOM Elements
