@@ -189,33 +189,38 @@ async function downloadAllResearch(category, icebergData, currentTopicType, rese
   const downloadButton = document.getElementById('downloadBtn');
   
   toggleButtonState(downloadButton, true, 'Packaging...');
-  resetProgress();
+  resetProgress(); // Reset progress to 0 before starting package creation
+  setProgress(1); // Show a slight initial progress
 
   try {
     let researchContent = researchTextElement.textContent;
-    if (!researchTextElement || !researchTextElement.textContent) {
-      console.warn("Research text element content is empty, re-generating for download.");
+    // Ensure research content is available, generate if not (e.g. if element was hidden or cleared)
+    if (!researchContent || researchContent.trim() === "") {
+      console.warn("Research text element content is empty or missing, re-generating for download.");
       researchContent = generateResearchText(icebergData, currentTopicType, category);
-      if (researchTextElement) researchTextElement.textContent = researchContent;
-      else console.warn("researchTextEl not found, but research text generated for download.");
+      if (researchTextElement) researchTextElement.textContent = researchContent; // Update element if exists
     }
     
-    if (!researchContent) { 
-        researchContent = generateResearchText(icebergData, currentTopicType, category);
-    }
-
-
+    // Pass setProgress directly as the progressCallback
     const zipBlob = await createZipPackage(category, icebergData, currentTopicType, researchContent, setProgress);
 
     triggerDownload(zipBlob, `${sanitizeFilename(category)}_iceberg_website.zip`);
+    // setProgress(100); // Progress callback in createZipPackage should handle final 100%
 
   } catch (error) {
     console.error('Error downloading research package:', error);
     showNotification('Error creating download package: ' + error.message);
-    setProgress(0);
+    setProgress(0); // Reset progress on error
   } finally {
     toggleButtonState(downloadButton, false, 'Download All');
-    setProgress(100); 
-    setTimeout(resetProgress, 1500);
+    // setProgress(100) might be premature if error happened before completion.
+    // Let progress naturally complete or reset on error.
+    // If successful, progress should already be at 100 from the callback.
+    // Add a small delay then reset if not already 100% by error path.
+    setTimeout(() => {
+        if(document.getElementById('progressBar').style.width !== '100%') { 
+            resetProgress(); 
+        }
+    }, 1500);
   }
 }
