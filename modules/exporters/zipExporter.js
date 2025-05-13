@@ -115,18 +115,14 @@ async function addImageToZip(imgFolder, fact, imageIndex) {
 
     const blob = await response.blob();
 
-    // Check blob size before attempting to read into ArrayBuffer
+    // Check blob size before attempting to process
     const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024; // 10MB limit per image
     if (blob.size > MAX_IMAGE_SIZE_BYTES) {
       console.warn(`Image for "${fact.name}" is too large (${(blob.size / 1024 / 1024).toFixed(2)}MB), skipping.`);
       fact.zippedImageFilename = null;
-      // Optionally, create a text file with the URL as a fallback
-      // imgFolder.file(`${sanitizeFilename(fact.name || 'image')}_${imageIndex}_url.txt`, fact.imageURL);
       return; // Skip adding this large image
     }
     
-    const arrayBuffer = await blob.arrayBuffer(); 
-
     let extension = 'jpg'; // Default extension
     const type = blob.type.toLowerCase();
     if (type === 'image/png') extension = 'png';
@@ -138,14 +134,13 @@ async function addImageToZip(imgFolder, fact, imageIndex) {
     const baseFilename = sanitizeFilename(fact.name) || 'image';
     const filename = `${baseFilename}_${imageIndex}.${extension}`;
     
-    imgFolder.file(filename, arrayBuffer); 
+    // Pass the blob directly to JSZip
+    imgFolder.file(filename, blob, { binary: true }); 
     fact.zippedImageFilename = filename; // Store the actual filename used in zip for HTML linking
 
   } catch (error) {
     console.error(`Error fetching or adding image for "${fact.name}" (${fact.imageURL}):`, error);
     fact.zippedImageFilename = null; // Ensure it's null on error
-    // Optionally, create a text file with the URL as a fallback if fetching/processing fails
-    // imgFolder.file(`${sanitizeFilename(fact.name || 'image')}_${imageIndex}_url.txt`, fact.imageURL);
     throw error; // Re-throw to be caught by createZipPackage if necessary for global error handling
   }
 }
