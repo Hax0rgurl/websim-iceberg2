@@ -222,3 +222,32 @@ export function toggleFactDetails(fact, element) {
   
   toggleAllFactDetails(facts, levelDiv);
 }
+
+export { getLevelTitle } from './utils/icebergUtils.js';
+
+/**
+ * Displays a temporary notification message on the screen.
+ * @param {string} message - The message to display.
+ */
+export function showNotification(message) {
+  const notification = document.createElement('div');
+  notification.className = 'notification';
+  notification.textContent = message;
+  document.body.appendChild(notification);
+
+  // Trigger fade in
+  setTimeout(() => {
+    notification.classList.add('visible');
+  }, 10);
+
+  // Fade out and remove after 5 seconds
+  setTimeout(() => {
+    notification.classList.remove('visible');
+    notification.classList.add('fade-out');
+    setTimeout(() => {
+      if (notification.parentNode) {
+        notification.parentNode.removeChild(notification);
+      }
+    }, 500); // Wait for fade-out animation
+  }, 5000);
+}

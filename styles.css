@@ -832,3 +832,32 @@ button:disabled:hover {
   color: #aaa;
   grid-column: 1 / -1;
 }
+
+/* Notification Styles */
+.notification {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px); /* Start off-screen */
+  background-color: rgba(50, 30, 80, 0.9); /* Dark purple, semi-transparent */
+  color: #e0e0ff;
+  padding: 15px 25px;
+  border-radius: 8px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+  z-index: 1001; /* Ensure it's above other content */
+  font-family: 'Inter', sans-serif;
+  font-size: 16px;
+  border: 1px solid rgba(150, 100, 250, 0.5);
+  opacity: 0;
+  transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out;
+}
+
+.notification.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0); /* Slide in */
+}
+
+.notification.fade-out {
+  opacity: 0;
+  transform: translateX(-50%) translateY(100px); /* Slide out */
+}

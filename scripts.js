@@ -1,15 +1,16 @@
 // Main application logic
-import { setupUI, updatePlaceholder, toggleButtonState, setProgress, resetProgress } from './modules/ui.js';
+import { setupUI, updatePlaceholder as updatePlaceholderUI, toggleButtonState, setProgress, resetProgress } from './modules/ui.js'; 
 import { generateIceberg } from './modules/icebergGeneration.js';
 import { downloadAllResearch } from './modules/download.js';
 import { saveToGallery, openGallery, closeGallery } from './modules/gallery.js';
 import { getCurrentUser } from './modules/user.js';
 
 // Global state
-let icebergData = [];
+let icebergDataGlobal = []; 
 let currentUser = null;
 let quickMode = false;
 let room;
+let icebergCardsInstanceGallery = null; 
 
 // Initialize the application
 document.addEventListener('DOMContentLoaded', async () => {
@@ -22,48 +23,38 @@ document.addEventListener('DOMContentLoaded', async () => {
   const saveToGalleryBtn = document.getElementById('saveToGalleryBtn');
   const viewGalleryBtn = document.getElementById('viewGalleryBtn');
   const galleryModal = document.getElementById('galleryModal');
-  const closeButton = document.querySelector('.close-button');
+  const closeButton = galleryModal ? galleryModal.querySelector('.close-button') : null;
   const quickModeCheckbox = document.getElementById('quickModeCheckbox');
-  const progressBar = document.getElementById('progressBar');
 
   // Initialize jQuery behavior for the progress bar if jQuery is available
-  if (typeof $ !== 'undefined') {
-    $("#generateBtn").click(function() {
+  if (typeof $ !== 'undefined' && generateBtn) { 
+    $(generateBtn).click(function() { 
       const progressBarShrinker = $('#progressBar.shrinker');
       if(progressBarShrinker.length) {
         progressBarShrinker.removeClass('timelapse');
+        void progressBarShrinker[0].offsetWidth;
         setTimeout(function() {
           progressBarShrinker.addClass('timelapse');
-        }, 100);
+        }, 50); 
       }
     });
   }
 
-  // Initialize WebsimSocket for multiplayer and database (if available)
+  // Initialize WebsimSocket
   try {
     if (typeof WebsimSocket !== 'undefined') {
       console.log("Initializing WebsimSocket...");
       room = new WebsimSocket();
       await room.initialize();
-      console.log("WebsimSocket initialized successfully");
-      
-      // Test the collection access
-      try {
-        const testCollection = await room.collection('iceberg_charts').getList();
-        console.log(`Collection 'iceberg_charts' access successful, found ${testCollection.length} items`);
-      } catch (collectionError) {
-        console.error("Error accessing collection 'iceberg_charts':", collectionError);
-        alert("Warning: Gallery features may not work properly due to database access issues with 'iceberg_charts'.");
-      }
+      console.log("WebsimSocket initialized successfully.");
       
       currentUser = await getCurrentUser(room);
-      console.log("Current user:", currentUser);
       if(saveToGalleryBtn) saveToGalleryBtn.disabled = false;
       if(viewGalleryBtn) viewGalleryBtn.disabled = false;
 
     } else {
-      console.warn("WebsimSocket not found. Gallery and advanced AI features might be limited.");
-      currentUser = { username: "local_user", id: "local_" + Date.now() };
+      console.warn("WebsimSocket not found. Gallery features might be limited.");
+      currentUser = { username: "local_user", id: "local_" + Date.now() }; 
       if(saveToGalleryBtn) {
         saveToGalleryBtn.disabled = true;
         saveToGalleryBtn.title = "Gallery requires Websim connection.";
@@ -75,26 +66,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   } catch (error) {
     console.error("Error initializing WebsimSocket:", error);
-    alert("Warning: Gallery features may not work properly due to connection issues.");
-    currentUser = { username: "local_user", id: "local_" + Date.now() };
+    currentUser = { username: "error_user", id: "error_" + Date.now() }; 
     if(saveToGalleryBtn) saveToGalleryBtn.disabled = true;
     if(viewGalleryBtn) viewGalleryBtn.disabled = true;
   }
 
-  // Set initial UI state
   setupUI();
-  updatePlaceholder(topicType);
+  if (topicType) updatePlaceholderUI(topicType); 
   
-  // Check local storage for last topic
   const lastTopic = localStorage.getItem('lastTopic');
   if (lastTopic && categoryInput) {
     categoryInput.value = lastTopic;
+  }
+  if (quickModeCheckbox) {
+    quickMode = quickModeCheckbox.checked; 
   }
 
   // Event Listeners
   if (generateBtn) {
     generateBtn.addEventListener('click', () => {
-      generateIceberg(categoryInput.value.trim(), topicType.value, parseInt(levelCount.value), quickMode, room, icebergData);
+      generateIceberg(categoryInput.value.trim(), topicType.value, parseInt(levelCount.value), quickMode, room);
     });
   }
   
@@ -104,27 +95,27 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
   
-  if (topicType) topicType.addEventListener('change', () => updatePlaceholder(topicType));
+  if (topicType) topicType.addEventListener('change', () => updatePlaceholderUI(topicType));
   
   if (categoryInput) {
     categoryInput.addEventListener('keyup', (e) => {
       if (e.key === 'Enter') {
-        generateIceberg(categoryInput.value.trim(), topicType.value, parseInt(levelCount.value), quickMode, room, icebergData);
+         generateIceberg(categoryInput.value.trim(), topicType.value, parseInt(levelCount.value), quickMode, room);
       }
     });
   }
   
   if (quickModeCheckbox) {
-    quickModeCheckbox.addEventListener('change', () => {
-      quickMode = quickModeCheckbox.checked;
+    quickModeCheckbox.addEventListener('change', (e) => {
+      quickMode = e.target.checked;
+      window.icebergApp.quickMode = quickMode; 
     });
   }
 
-  // Gallery Listeners
   if (saveToGalleryBtn) {
     saveToGalleryBtn.addEventListener('click', () => {
       if (!room) {
-        alert("Gallery feature requires Websim connection. Please reload the page and try again.");
+        alert("Gallery feature requires Websim connection.");
         return;
       }
       saveToGallery(categoryInput.value.trim(), topicType.value, levelCount.value, window.icebergApp.icebergData, room, currentUser);
@@ -134,39 +125,43 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (viewGalleryBtn) {
     viewGalleryBtn.addEventListener('click', () => {
       if (!room) {
-        alert("Gallery feature requires Websim connection. Please reload the page and try again.");
+        alert("Gallery feature requires Websim connection.");
         return;
       }
-      openGallery(room, currentUser);
+      openGallery(room, currentUser, icebergCardsInstanceGallery, (instance) => icebergCardsInstanceGallery = instance);
     });
   }
   
-  if (closeButton) closeButton.addEventListener('click', closeGallery);
+  if (closeButton) closeButton.addEventListener('click', () => closeGallery(icebergCardsInstanceGallery));
   
   if (galleryModal) {
     window.addEventListener('click', (e) => {
       if (e.target === galleryModal) {
-        closeGallery();
+        closeGallery(icebergCardsInstanceGallery);
       }
     });
   }
   
-  // Make necessary functions and data available to other modules
   window.icebergApp = {
-    icebergData,
+    icebergData: icebergDataGlobal, 
     currentUser,
     room,
     quickMode,
+    icebergCardsInstance: icebergCardsInstanceGallery, 
     setIcebergData(data) {
-      icebergData = data; 
-      window.icebergApp.icebergData = data;
+      icebergDataGlobal = data; 
+      window.icebergApp.icebergData = icebergDataGlobal; 
       if (saveToGalleryBtn && room && data && data.length > 0) {
         saveToGalleryBtn.disabled = false;
       } else if (saveToGalleryBtn) {
         saveToGalleryBtn.disabled = true;
       }
-      return icebergData;
     },
+    setGalleryInstance(instance) { 
+        icebergCardsInstanceGallery = instance;
+        window.icebergApp.icebergCardsInstance = instance;
+    },
+    updatePlaceholder: updatePlaceholderUI, 
   };
-  window.icebergApp.setIcebergData(icebergData);
+  window.icebergApp.setIcebergData(icebergDataGlobal);
 });

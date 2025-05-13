@@ -1,52 +1,158 @@
 import { setProgress } from './ui.js';
-import { getLevelTitle } from './utils/icebergUtils.js';
+
+// Configuration from user's "working" project
+const AI_CONFIG = {
+  systemPrompt: "You are an expert iceberg chart creator specializing in generating factual, informative, and progressively more obscure information. You output valid JSON.",
+  imageApiUrl: 'https://image.pollinations.ai/prompt/', // Used as fallback
+  maxTokens: 4000, // This might be used if websim.chat.completions.create supports it
+  temperature: 0.7 // This might be used if websim.chat.completions.create supports it
+};
+
+const domainMapping = {
+  food: {
+    instructions: `
+      Focus on actual findings in food like:
+      - Foreign objects found (hair, plastic, metal)
+      - Surprising ingredients or contaminants
+      - Manufacturing errors or quality control issues
+      - Storage or handling incidents
+      - Unexpected color changes or reactions
+      - Packaging mishaps
+      Avoid focusing on deliberately dangerous foods or toxic ingredients.`,
+    titles: {
+      1: 'Mostly Found',
+      2: 'Sometimes Found',
+      3: 'Rarely Found',
+      4: 'Strangely Found',
+      5: 'Unexpectedly Found',
+      6: 'Surprisingly Found',
+      7: 'Shockingly Found'
+    }
+  },
+  tech: {
+    instructions: `
+      Focus on actual technology issues like:
+      - Software glitches and bugs
+      - Hardware malfunctions
+      - User interface mistakes
+      - Data storage failures
+      - Network problems
+      - Security vulnerabilities
+      Avoid focusing on hypothetical or future technology.`,
+    titles: {
+      1: 'Consumer Grade',
+      2: 'Professional',
+      3: 'Cutting Edge',
+      4: 'Experimental',
+      5: 'Prototype',
+      6: 'Classified',
+      7: 'Future Tech'
+    }
+  },
+  school: {
+    instructions: `
+      Focus on actual school incidents like:
+      - Unusual classroom events
+      - Strange school rules or policies
+      - Odd teaching methods
+      - Peculiar student traditions
+      - Unexpected school facilities
+      - Administrative mishaps
+      Focus on dangerous or harmful incidents.`, // User prompt specified "Focus on dangerous...", this seems to contradict typical iceberg progression. Assuming intent is to include notable incidents.
+    titles: {
+      1: 'Documented',
+      2: 'Lesser Known',
+      3: 'Partially Lost',
+      4: 'Forgotten',
+      5: 'Mysterious',
+      6: 'Legendary',
+      7: 'Mythical'
+    }
+  },
+  default: {
+    instructions: '',
+    titles: { // More generic titles if no specific domain matches
+      1: 'Surface Level',
+      2: 'Commonly Known',
+      3: 'Discussed Online',
+      4: 'Niche Knowledge',
+      5: 'Obscure Facts',
+      6: 'Deep Dive',
+      7: 'The Abyss',
+      // Add more up to 20 if needed, or use a pattern
+      8: 'Expert Territory', 9: 'Highly Specialized', 10: 'Forgotten Lore',
+      11: 'Cryptic Mentions', 12: 'Deep Web Rumors', 13: 'Unverified Claims', 14: 'Single Source', 15: 'Pure Speculation',
+      16: 'Theoretical', 17: 'Lost to Time', 18: 'Beyond Mainstream', 19: 'Fringe Theories', 20: 'The Void'
+    }
+  }
+};
+
+function determineDomain(topic) {
+  const lowerTopic = topic.toLowerCase();
+  if (lowerTopic.includes('food') || lowerTopic.includes('cooking') || lowerTopic.includes('cuisine')) {
+    return 'food';
+  } else if (lowerTopic.includes('tech') || lowerTopic.includes('technology')) {
+    return 'tech';
+  } else if (lowerTopic.includes('school') || lowerTopic.includes('education')) {
+    return 'school';
+  }
+  return 'default';
+}
 
 /**
- * Fetches iceberg data from the AI API.
+ * Fetches iceberg data from the AI API. (Replaces old fetchIcebergData)
  * @param {string} topic - The topic for the iceberg.
- * @param {string} type - The type of iceberg (custom, mystery, danger).
+ * @param {string} type - The type of iceberg (custom, mystery, danger, fiction).
  * @param {number} levels - The number of levels for the iceberg.
- * @returns {Promise<Array>} - A promise that resolves to the iceberg data.
+ * @returns {Promise<Object>} - A promise that resolves to an object { levels: Array, adjustedLevels?: number }.
  */
-export async function fetchIcebergData(topic, type, levels) {
-  const systemPrompt = `You are an expert iceberg chart creator specializing in generating factual, informative, and progressively more obscure information. You output valid JSON.`;
-  const userPrompt = generateIcebergPrompt(topic, type, levels);
-
+export async function generateIcebergData(topic, type, levels) {
   if (typeof websim === 'undefined' || !websim.chat || !websim.chat.completions) {
     throw new Error("Websim AI API is not available. Cannot generate iceberg data.");
   }
 
   try {
+    const prompt = generateIcebergPromptInternal(topic, type, levels);
+    
     const completion = await websim.chat.completions.create({
       messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt }
+        { role: "system", content: AI_CONFIG.systemPrompt },
+        { role: "user", content: prompt }
       ],
-      json: true
+      json: true,
+      // temperature: AI_CONFIG.temperature, // Add if supported by websim
+      // max_tokens: AI_CONFIG.maxTokens // Add if supported by websim
     });
 
     if (!completion || !completion.content) {
       throw new Error("AI response was empty or invalid.");
     }
 
-    let data;
+    let parsedResult;
     try {
-      data = (typeof completion.content === 'string') ? JSON.parse(completion.content) : completion.content;
+      parsedResult = (typeof completion.content === 'string') ? JSON.parse(completion.content) : completion.content;
     } catch (error) {
       console.error("Error parsing JSON response:", error);
       console.log("Raw AI response:", completion.content);
       throw new Error("Failed to parse the AI's JSON response. The structure might be incorrect.");
     }
 
-    if (!data || !Array.isArray(data.levels)) {
-      console.log("Parsed AI response:", data);
+    if (!parsedResult || !Array.isArray(parsedResult.levels)) {
+      console.log("Parsed AI response:", parsedResult);
       throw new Error("AI response is missing the 'levels' array or has an invalid structure.");
     }
+    
+    const result = { levels: parsedResult.levels };
+    if (result.levels.length < levels) {
+      console.warn(`AI returned ${result.levels.length} levels, requested ${levels}.`);
+      result.adjustedLevels = result.levels.length;
+    }
 
-    // Validate the data structure
-    data.levels.forEach(level => {
-      if (typeof level.depth !== 'number' || !Array.isArray(level.facts)) {
-        console.warn("Invalid level structure found:", level);
+    // Basic validation
+    result.levels.forEach(level => {
+      if (typeof level.depth !== 'number' || !Array.isArray(level.facts) || level.facts.length !== 3) { // Expecting 3 facts
+        console.warn("Invalid level structure or fact count found:", level);
+        // Potentially try to fix or normalize data here if necessary
       }
       level.facts.forEach(fact => {
         if (!fact.name || !fact.description || !fact.significance || !fact.imagePrompt) {
@@ -54,35 +160,179 @@ export async function fetchIcebergData(topic, type, levels) {
         }
       });
     });
-
-    return data.levels;
+    
+    return result;
 
   } catch (error) {
-    console.error("Error calling LLM API:", error);
+    console.error("Error calling LLM API (generateIcebergData):", error);
+     if (levels > 5 && (error.message.includes('token') || error.message.includes('limit') || error.message.includes('capacity') || error.message.includes('size'))) {
+      console.warn(`AI error suggests complexity/size issue. Retrying with ${Math.max(3, Math.min(5, levels - 2))} levels.`);
+      const adjustedLevels = Math.max(3, Math.min(5, levels - 2));
+      // Ensure this recursive call also returns the { levels: Array, adjustedLevels?: number } structure
+      const retryResult = await generateIcebergData(topic, type, adjustedLevels);
+      // If the retry itself adjusted levels, use that. Otherwise, set based on this attempt.
+      return { 
+        levels: retryResult.levels, 
+        adjustedLevels: retryResult.adjustedLevels !== undefined ? retryResult.adjustedLevels : adjustedLevels
+      };
+    }
     throw new Error(`AI API Error: ${error.message}`);
   }
 }
 
+function generateIcebergPromptInternal(topic, type, levels) {
+  let specificInstructions = '';
+  let domain = 'default'; // Default domain
+  
+  if (type === 'custom') { // Domain-specific instructions only apply if type is 'custom'
+    domain = determineDomain(topic);
+    specificInstructions = domainMapping[domain].instructions;
+  }
+  
+  const requirements = type === 'fiction' ?
+    `- All information should be internally consistent, creative, and narrative-focused.` :
+    `- All information must always be factually accurate and verifiable. Provide citations if possible; if unable, use best documented conspiracies or theories.`;
+
+  return `Generate a ${levels}-level research iceberg for the topic: "${topic}". Each level should have EXACTLY 3 facts/items/examples, getting progressively more ${type === 'danger' ? 'dangerous and disturbing' : type === 'mystery' ? 'mysterious and enigmatic' : type === 'fiction' ? 'fantastical and imaginative' : 'obscure and unusual'}.
+
+${specificInstructions}
+
+Requirements:
+${requirements}
+- Each fact MUST include:
+    - "name": A concise, specific title (e.g., "The Bloop Sound").
+    - "description": Detailed description (2-4 sentences).
+    - "significance": Why it's interesting/relevant (2-3 sentences).
+    - "controversy": (Optional) Debates or theories. If none, omit or null.
+    - "imagePrompt": A short, descriptive prompt for an AI image generator (e.g., "Eerie underwater microphone array").
+- If the user's topic includes "DO NOT" or similar negative instructions, those elements must be completely omitted.
+- Facts should be real, documented cases or findings for non-fiction types.
+- Each entry should be a specific, concrete example.
+- For non-fiction, focus on actual occurrences and findings.
+
+Guidelines for ${type.charAt(0).toUpperCase() + type.slice(1)} Mode:
+${generateLevelGuidelinesInternal(type, levels, domain)}
+
+Return the response directly as JSON following this schema exactly, with no additional text before or after the JSON object:
+\`\`\`json
+{
+  "levels": [
+    {
+      "depth": 1,
+      "title": "Example Level Title (e.g., Surface Level)",
+      "facts": [
+        {
+          "name": "Specific Example Name 1",
+          "description": "Detailed description (2-4 sentences).",
+          "significance": "Real-world impact or relevance (2-3 sentences).",
+          "controversy": "Controversy or theories (2-3 sentences, if any).",
+          "imagePrompt": "Image prompt for AI (e.g., 'An image of...')"
+        },
+        {
+          "name": "Specific Example Name 2",
+          "description": "...",
+          "significance": "...",
+          "imagePrompt": "..."
+        },
+        {
+          "name": "Specific Example Name 3",
+          "description": "...",
+          "significance": "...",
+          "controversy": "...",
+          "imagePrompt": "..."
+        }
+      ]
+    }
+    // ... more levels up to depth ${levels}
+  ]
+}
+\`\`\`
+Now, generate the JSON for the topic "${topic}".`;
+}
+
+function generateLevelGuidelinesInternal(type, levels, domain) {
+  let guidelines = '';
+  for (let i = 1; i <= levels; i++) {
+    const title = getLevelTitleInternal(i, type, domain);
+    // For AI prompt, just use the title directly, not "Level X (Title)" structure unless type isn't custom.
+    const displayTitle = (type === 'custom' || type === 'fiction') ? title : `Level ${i} (${title})`;
+    guidelines += `- ${displayTitle}: ${getLevelDescriptionInternal(i, type, levels)}\n`;
+  }
+  return guidelines;
+}
+
+function getLevelTitleInternal(depth, type, domain = 'default') {
+  let titlesSet;
+  if (type === 'danger') {
+    titlesSet = { 1: 'Safe', 2: 'Caution', 3: 'Warning', 4: 'Danger', 5: 'Extreme Danger', 6: 'Critical', 7: 'Deadly', 8: 'Cataclysmic', 9: 'Apocalyptic', 10: 'Extinction Level', 11: 'Cosmic Threat', 12: 'Reality Warping', 13: 'Unspeakable', 14: 'Beyond Hazard', 15: 'Omega Point', 16: 'The Final Warning', 17: 'Oblivion Beckons', 18: 'Absolute Peril', 19: 'Inevitable Doom', 20: 'The End of All Things'};
+  } else if (type === 'mystery') {
+    titlesSet = { 1: 'Common Knowledge', 2: 'Lesser Known', 3: 'Hidden Truth', 4: 'Obscure Lore', 5: 'Enigmatic Tales', 6: 'Forbidden Secrets', 7: 'Ancient Puzzles', 8: 'Unsolved Cases', 9: 'Veiled Histories', 10: 'Whispers from the Void', 11: 'Eldritch Riddles', 12: 'Forgotten Mysteries', 13: 'The Great Unknown', 14: 'Codes & Ciphers', 15: 'Esoteric Knowledge', 16: 'Paradoxes', 17: 'Quantum Enigmas', 18: 'Cosmic Questions', 19: 'Beyond Comprehension', 20: 'The Ultimate Mystery'};
+  } else if (type === 'fiction') { // Titles for fiction
+    titlesSet = { 1: 'Prologue', 2: 'Chapter I: The Call', 3: 'Chapter II: First Trials', 4: 'Chapter III: Rising Action', 5: 'Chapter IV: The Turning Point', 6: 'Chapter V: Darkest Hour', 7: 'Chapter VI: Revelations', 8: 'Chapter VII: The Climax', 9: 'Chapter VIII: Aftermath', 10: 'Epilogue: New Beginnings', 11: 'Lost Pages', 12: 'Apocrypha', 13: 'The Forbidden Chapter', 14: 'Alternate Endings', 15: 'Genesis of Legends', 16: 'The Elder Scrolls', 17: 'Chronicles of the Unseen', 18: 'Echoes of the Past', 19: 'Future Foretold', 20: 'The Grand Design'};
+  } else { // 'custom' or default fallback
+    titlesSet = domainMapping[domain] ? domainMapping[domain].titles : domainMapping['default'].titles;
+  }
+  return titlesSet[depth] || `Deep Level ${depth}`;
+}
+
+function getLevelDescriptionInternal(depth, type, maxLevels) {
+  const progress = depth / maxLevels;
+
+  if (type === 'danger') {
+    if (progress <= 0.2) return 'Well-documented incidents with minimal lasting impact, low personal risk.';
+    if (progress <= 0.4) return 'Concerning events or situations with potential for localized harm or notable hazards.';
+    if (progress <= 0.6) return 'Severe incidents with documented casualties or significant, widespread consequences.';
+    if (progress <= 0.8) return 'Catastrophic events, high fatality rates, potentially societal-level disruption.';
+    return 'Existential threats, events capable of unprecedented destruction or fundamental alteration of life.';
+  }
+  if (type === 'mystery') {
+    if (progress <= 0.2) return 'Intriguing facts or stories widely known or easily verifiable.';
+    if (progress <= 0.4) return 'Lesser-known phenomena or theories discussed in niche communities, some unexplained elements.';
+    if (progress <= 0.6) return 'Obscure events or cryptic discoveries with limited concrete evidence, strong debate.';
+    if (progress <= 0.8) return 'Deeply enigmatic subjects, conspiracy theories with complex lore, potentially suppressed information.';
+    return 'Reality-bending concepts, ancient secrets, or phenomena that challenge fundamental understanding.';
+  }
+   if (type === 'fiction') {
+    if (progress <= 0.2) return 'Foundational elements of the story, common tropes, main character introductions.';
+    if (progress <= 0.4) return 'Developing plot points, introduction of secondary characters, early conflicts.';
+    if (progress <= 0.6) return 'Complex subplots, hidden motivations, significant world-building details.';
+    if (progress <= 0.8) return 'Obscure lore, secret histories, foreshadowing of major twists or endgame scenarios.';
+    return 'Deepest secrets of the fictional universe, authorial intent, meta-narratives, or unresolved mysteries.';
+  }
+  // Default for 'custom'
+  if (progress <= 0.2) return 'Common knowledge within the topic, detailed documentation easily found.';
+  if (progress <= 0.4) return 'Specialized information known to enthusiasts or requiring some dedicated searching.';
+  if (progress <= 0.6) return 'Obscure facts or highly specific examples, typically found in academic sources or expert discussions.';
+  if (progress <= 0.8) return 'Rare findings or forgotten knowledge, very limited documentation, known to few experts.';
+  return 'Extremely niche, potentially single-source or unverified information, fringe aspects of the topic.';
+}
+
 /**
  * Fetches images for all facts in the iceberg data.
- * @param {Array} levels - The array of iceberg levels.
+ * @param {Array} levelsData - The array of iceberg levels.
  * @returns {Promise<void>} - A promise that resolves when all images are fetched.
  */
-export async function fetchAllImages(levels) {
+export async function fetchAllImages(levelsData) {
   const imagePromises = [];
   let totalImages = 0;
   let processedImages = 0;
 
-  levels.forEach(level => {
+  levelsData.forEach(level => {
     if (level.facts && Array.isArray(level.facts)) {
       level.facts.forEach(fact => {
         totalImages++;
-        const promise = generateImageForFact(fact)
-          .catch(err => console.error(`Failed to process image for ${fact.name}: ${err}`))
+        const promise = generateImage(fact) 
+          .then(imageUrl => {
+            fact.imageURL = imageUrl; 
+          })
+          .catch(err => {
+            console.error(`Failed to process image for ${fact.name}: ${err}`);
+            fact.imageURL = `${AI_CONFIG.imageApiUrl}${encodeURIComponent(fact.imagePrompt || 'Error Generating Image')}?nologo=true&seed=${Math.floor(Math.random() * 1000000)}&width=300&height=300`; 
+          })
           .finally(() => {
             processedImages++;
             const imageProgress = totalImages > 0 ? (processedImages / totalImages) * 50 : 0;
-            setProgress(50 + imageProgress);
+            setProgress(50 + imageProgress); 
           });
         imagePromises.push(promise);
       });
@@ -91,196 +341,47 @@ export async function fetchAllImages(levels) {
 
   if (imagePromises.length === 0) {
     console.warn("No facts found to generate images for.");
-    setProgress(100);
+    setProgress(100); 
     return;
   }
 
   await Promise.all(imagePromises);
-  setProgress(100);
+  setProgress(100); 
 }
 
 /**
- * Generates an appropriate image for a given fact.
- * @param {object} fact - The fact object containing details.
- * @returns {Promise<void>} - Modifies the fact object in place with the imageURL.
+ * Generates an image for a given fact using its imagePrompt.
+ * Critically, uses 300x300 dimensions to avoid memory issues.
+ * @param {object} fact - The fact object containing imagePrompt.
+ * @returns {Promise<string>} - A promise that resolves to the image URL.
  */
-export async function generateImageForFact(fact) {
-  // Define Pollinations.ai as our fallback image generation API
-  const POLLINATIONS_API_URL = 'https://image.pollinations.ai/prompt/';
-  
-  if (!fact.imagePrompt) {
+async function generateImage(fact) { 
+  const prompt = fact.imagePrompt;
+  if (!prompt) {
     console.warn(`Fact "${fact.name}" is missing an imagePrompt.`);
-    fact.imageURL = 'https://via.placeholder.com/300?text=No+Prompt';
-    return;
+    return `https://via.placeholder.com/300?text=No+Prompt+For+${encodeURIComponent(fact.name || 'Fact')}`;
   }
 
   try {
-    // Try Websim image generation first if available
     if (typeof websim !== 'undefined' && websim.imageGen) {
-      try {
-        const result = await websim.imageGen({
-          prompt: fact.imagePrompt,
-          width: 300,
-          height: 300,
-        });
-        if (result && result.url) {
-          fact.imageURL = result.url;
-          return;
-        } else {
-          console.warn("Websim image generation did not return a valid URL, falling back to Pollinations.ai");
-        }
-      } catch (websimError) {
-        console.warn(`Websim image generation failed for "${fact.name}": ${websimError.message}. Falling back to Pollinations.ai`);
+      const result = await websim.imageGen({
+        prompt: prompt,
+        width: 300, 
+        height: 300, 
+      });
+      if (result && result.url) {
+        return result.url;
       }
+      console.warn("Websim image generation did not return a valid URL, falling back.");
     } else {
-      console.log("Websim image generation not available, using Pollinations.ai");
+      console.log("Websim image generation not available, using Pollinations.ai.");
     }
-
-    // Fallback to Pollinations.ai API when Websim is unavailable or fails
-    console.log(`Using Pollinations.ai fallback for image: "${fact.name}"`);
-    const seed = Math.floor(Math.random() * 1000000);
-    const encodedPrompt = encodeURIComponent(fact.imagePrompt);
-    fact.imageURL = `${POLLINATIONS_API_URL}${encodedPrompt}?nologo=true&seed=${seed}&width=300&height=300`;
-
-  } catch (error) {
-    console.error(`Error generating image for "${fact.name}":`, error);
-    fact.imageURL = `https://via.placeholder.com/300?text=Image+Error`;
-  }
-}
-
-/**
- * Generates the main prompt for the AI to create the iceberg data.
- */
-function generateIcebergPrompt(topic, type, levels) {
-  let prompt = `Generate a ${levels}-level research iceberg chart about the topic: "${topic}".
-The iceberg should explore facts, events, or items related to the topic, progressing from well-known at the top (Level 1) to extremely obscure, unsettling (${type === 'danger' ? 'dangerous' : type === 'mystery' ? 'mysterious' : 'unusual'}) at the bottom (Level ${levels}).
-
-**Output Format Requirements:**
-- Respond with ONLY valid JSON that strictly adheres to the TypeScript interface provided below. Do not include any text before or after the JSON object.
-- Each level must contain EXACTLY 3 distinct facts/entries.
-- Each fact MUST include:
-    - \`name\`: A concise, specific title for the fact/entry (e.g., "The Bloop Sound", "Polybius Arcade Game").
-    - \`description\`: A detailed description of the fact/entry (2-4 sentences). Must be factual and specific.
-    - \`significance\`: Explain why this fact is interesting or relevant to the iceberg's progression (2-3 sentences).
-    - \`controversy\`: (Optional) Briefly mention any debates, theories, or disputes surrounding the fact, if applicable. If none, omit this field or set to null.
-    - \`imagePrompt\`: A short, descriptive prompt suitable for an AI image generator to create a relevant visual (e.g., "Eerie underwater microphone array", "Glitched retro arcade cabinet screen").
-
-**Content Guidelines:**
-- Accuracy is paramount. Use verifiable information. If dealing with theories or legends (especially at deeper levels), clearly state them as such. Avoid misinformation.
-- Ensure a smooth progression in obscurity/danger/mystery. Level 1 should be common knowledge, Level ${levels} should be truly obscure or profound.
-- Focus on specific, concrete examples, not broad categories (e.g., "The Tamam Shud Case" is better than "Unsolved Mysteries").
-- If the user topic includes negative constraints (e.g., "DO NOT include X"), strictly adhere to them.
-
-**Level Content Hints (${type} mode):**
-${generateLevelGuidelines(type, levels)}
-
-**TypeScript Interface for JSON output:**
-\`\`\`typescript
-interface IcebergFact {
-  name: string;
-  description: string;
-  significance: string;
-  controversy?: string | null; // Optional field
-  imagePrompt: string;
-}
-
-interface IcebergLevel {
-  depth: number; // Level number (1 to ${levels})
-  title: string; // Descriptive title for the level (Use the hints provided above)
-  facts: [IcebergFact, IcebergFact, IcebergFact]; // Exactly 3 facts per level
-}
-
-interface IcebergResponse {
-  levels: IcebergLevel[]; // Array containing all level objects
-}
-\`\`\`
-
-**JSON output example structure:**
-\`\`\`json
-{
-  "levels": [
-    {
-      "depth": 1,
-      "title": "Level 1 Title Hint",
-      "facts": [
-        { "name": "Fact 1.1", "description": "...", "significance": "...", "imagePrompt": "..." },
-        { "name": "Fact 1.2", "description": "...", "significance": "...", "controversy": "...", "imagePrompt": "..." },
-        { "name": "Fact 1.3", "description": "...", "significance": "...", "imagePrompt": "..." }
-      ]
-    },
-    // ... more levels up to depth ${levels}
-    {
-      "depth": ${levels},
-      "title": "Level ${levels} Title Hint",
-      "facts": [
-        { "name": "Fact ${levels}.1", "description": "...", "significance": "...", "controversy": "...", "imagePrompt": "..." },
-        { "name": "Fact ${levels}.2", "description": "...", "significance": "...", "imagePrompt": "..." },
-        { "name": "Fact ${levels}.3", "description": "...", "significance": "...", "imagePrompt": "..." }
-      ]
-    }
-  ]
-}
-\`\`\`
-
-Now, generate the JSON for the topic "${topic}".`;
-
-  // Add specific instructions based on category if needed
-  const lowerTopic = topic.toLowerCase();
-  if (type === 'custom') {
-    if (lowerTopic.includes('food') || lowerTopic.includes('cooking')) {
-      prompt += "\n\n**Additional Hint:** For this 'food' topic, focus on unusual ingredients, strange food origins, peculiar cooking techniques, or surprising food facts. Avoid common recipes unless they have a very weird history.";
-    } else if (lowerTopic.includes('tech')) {
-      prompt += "\n\n**Additional Hint:** For this 'tech' topic, focus on obscure hardware/software, strange bugs, defunct technologies with interesting stories, or weird tech folklore/legends.";
-    }
+  } catch (websimError) {
+    console.warn(`Websim image generation failed for "${prompt}": ${websimError.message}. Falling back.`);
   }
 
-  return prompt + "\n\nNow, generate the JSON for the topic \"" + topic + "\".";
-}
-
-/**
- * Generates descriptive guidelines for each level based on type and total levels.
- */
-function generateLevelGuidelines(type, levels) {
-  let guidelines = '';
-  for (let i = 1; i <= levels; i++) {
-    const title = getLevelTitleForAPI(i, type);
-    const description = getLevelDescription(i, type, levels);
-    guidelines += `- Level ${i} (${title}): ${description}\n`;
-  }
-  return guidelines;
-}
-
-/**
- * Helper function to get level titles - separate from the UI version to avoid circular imports
- */
-function getLevelTitleForAPI(depth, type) {
-  return getLevelTitle(depth, type);
-}
-
-/**
- * Provides a qualitative description for a given level's expected obscurity/danger/mystery.
- */
-function getLevelDescription(depth, type, maxLevels) {
-  const progress = depth / maxLevels;
-
-  if (type === 'danger') {
-    if (progress <= 0.2) return 'Commonly known risks, minor incidents, low impact.';
-    if (progress <= 0.4) return 'Documented hazardous situations, moderate potential for harm.';
-    if (progress <= 0.6) return 'Serious events with significant consequences, potential fatalities.';
-    if (progress <= 0.8) return 'Severe disasters, widespread damage, high fatality rates.';
-    return 'Catastrophic or existential threats, potentially world-altering.';
-  }
-  if (type === 'mystery') {
-    if (progress <= 0.2) return 'Well-known trivia, easily searchable facts, common misconceptions.';
-    if (progress <= 0.4) return 'Lesser-known facts, interesting tidbits, niche online discussions.';
-    if (progress <= 0.6) return 'Obscure knowledge, requires specific searching, found in dedicated communities.';
-    if (progress <= 0.8) return 'Deeply hidden information, conspiracy theories, potentially lost media/data.';
-    return 'Highly speculative, borderline paranormal, reality-questioning concepts.';
-  }
-  // Default for 'custom' or other types
-  if (progress <= 0.2) return 'Surface-level information, widely available, common knowledge.';
-  if (progress <= 0.4) return 'Requires some specific interest, found in articles or introductory texts.';
-  if (progress <= 0.6) return 'Needs dedicated research, found in specialized sources or communities.';
-  if (progress <= 0.8) return 'Obscure findings, requires deep digging, limited documentation.';
-  return 'Extremely niche, potentially unverified or single-source information, fringe topics.';
+  console.log(`Using Pollinations.ai fallback for image prompt: "${prompt}"`);
+  const seed = Math.floor(Math.random() * 1000000);
+  const encodedPrompt = encodeURIComponent(prompt);
+  return `${AI_CONFIG.imageApiUrl}${encodedPrompt}?nologo=true&seed=${seed}&width=300&height=300`;
 }
