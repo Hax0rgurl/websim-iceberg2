@@ -37,7 +37,7 @@ function generateIcebergContent(icebergData, topicType) {
   return icebergData.map(level => {
     const factHTML = level.facts.map(fact => {
       const imageFilename = fact.imageURL && !fact.imageURL.startsWith('https://via.placeholder.com')
-          ? `images/${sanitizeFilename(fact.name)}.jpg`
+          ? `images/${sanitizeFilename(fact.name)}.jpg` // Assuming jpg, addImageToZip handles actual extension
           : `https://via.placeholder.com/300x300?text=${encodeURIComponent(fact.name || 'Image')}`;
       const imageAlt = fact.imagePrompt || fact.name || 'Fact image';
 
