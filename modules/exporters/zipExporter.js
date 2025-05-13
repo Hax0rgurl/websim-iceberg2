@@ -1,5 +1,5 @@
-import { generateIndexHTML, generateStylesCSS } from '/modules/exporters/htmlExporter.js';
-import { sanitizeFilename } from '/modules/utils/fileUtils.js';
+import { generateIndexHTML, generateStylesCSS } from './htmlExporter.js';
+import { sanitizeFilename } from '../utils/fileUtils.js';
 import JSZip from 'jszip'; // Import JSZip
 
 /**

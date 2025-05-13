@@ -1,4 +1,4 @@
-import { toggleButtonState } from '/modules/ui.js';
+import { toggleButtonState } from './ui.js';
 
 /**
  * Saves the current iceberg data to the Websim collection.

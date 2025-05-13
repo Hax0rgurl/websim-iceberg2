@@ -3,7 +3,7 @@ export function setupUI() {
   // Initialize UI elements
   const lastTopic = localStorage.getItem('lastTopic');
   const categoryInput = document.getElementById('categoryInput');
-  if (lastTopic && categoryInput) { // Added null check for categoryInput
+  if (lastTopic) {
     categoryInput.value = lastTopic;
   }
 }
@@ -13,16 +13,12 @@ export function setupUI() {
  */
 export function updatePlaceholder(topicTypeElement) {
   const categoryInput = document.getElementById('categoryInput');
-  if (!categoryInput || !topicTypeElement) return; // Added null checks
-
   const type = topicTypeElement.value;
   let placeholder = 'Enter your topic...'; // Default for 'custom'
   if (type === 'mystery') {
     placeholder = 'e.g., Ancient Civilizations, UFO Sightings...';
   } else if (type === 'danger') {
     placeholder = 'e.g., Natural Disasters, Deep Sea Exploration...';
-  } else if (type === 'fiction') {
-    placeholder = 'e.g., Lord of the Rings, Star Wars Universe...';
   }
   categoryInput.placeholder = placeholder;
 }
@@ -34,7 +30,6 @@ export function updatePlaceholder(topicTypeElement) {
  * @param {string} text - The text to display on the button.
  */
 export function toggleButtonState(button, isLoading, text) {
-  if (!button) return; // Added null check
   button.disabled = isLoading;
   const span = button.querySelector('span');
 
@@ -61,14 +56,16 @@ export function toggleButtonState(button, isLoading, text) {
  */
 export function setProgress(percentage) {
   const progressBar = document.getElementById('progressBar');
-  if (!progressBar) return; // Added null check
-
   const clampedPercentage = Math.min(100, Math.max(0, percentage));
   
+  // Remove any existing animation class
   progressBar.classList.remove('timelapse');
+  
+  // Set the width manually based on the percentage
   progressBar.style.width = `${100 - clampedPercentage}%`;
   
-  if (percentage > 1 && percentage < 5) { // Adjusted condition to avoid triggering too early
+  // If progress is starting (near 0), add the timelapse animation class
+  if (percentage > 1 && percentage < 5) {
     setTimeout(() => {
       progressBar.classList.add('timelapse');
     }, 50);
@@ -80,7 +77,6 @@ export function setProgress(percentage) {
  */
 export function resetProgress() {
   const progressBar = document.getElementById('progressBar');
-  if (!progressBar) return; // Added null check
   progressBar.classList.remove('timelapse');
   progressBar.style.width = '100%';
 }
@@ -91,7 +87,7 @@ export function resetProgress() {
  * @returns {string} - HTML string for the panel content.
  */
 export function generateEntryContent(fact) {
-  const imageSrc = fact.imageURL || `https://via.placeholder.com/300x300?text=${encodeURIComponent(fact.name || 'Image')}`;
+  const imageSrc = fact.imageURL || `https://via.placeholder.com/300?text=${encodeURIComponent(fact.name || 'Image')}`;
   const imageAlt = fact.imagePrompt || fact.name || 'Fact image';
 
   return `
@@ -104,7 +100,7 @@ export function generateEntryContent(fact) {
   `;
 }
 
-import { getLevelTitle } from '/modules/utils/icebergUtils.js';
+import { getLevelTitle } from './utils/icebergUtils.js';
 
 /**
  * Displays the generated iceberg chart in the DOM.
@@ -113,7 +109,6 @@ import { getLevelTitle } from '/modules/utils/icebergUtils.js';
  */
 export function displayIceberg(levels, type) {
   const icebergChart = document.getElementById('icebergChart');
-  if (!icebergChart) return; // Added null check
   icebergChart.innerHTML = '';
   
   if (!levels || levels.length === 0) {
@@ -131,16 +126,9 @@ export function displayIceberg(levels, type) {
     titleEl.className = 'level-title';
     titleEl.textContent = `Level ${level.depth} - ${getLevelTitle(level.depth, type)}`;
     
+    // Add click event to title - this will toggle all facts in the level
     titleEl.addEventListener('click', () => {
-      // Assuming toggleAllFactDetails needs the raw fact data for the level
-      // It might need access to the full icebergData structure if facts are not on `level` directly
-      // For now, assuming `level.facts` is available.
-      if (window.icebergApp && window.icebergApp.icebergData) {
-        const currentLevelData = window.icebergApp.icebergData.find(l => l.depth === level.depth);
-        if (currentLevelData) {
-            toggleAllFactDetails(currentLevelData.facts, levelDiv);
-        }
-      }
+      toggleAllFactDetails(level.facts, levelDiv);
     });
     
     levelDiv.appendChild(titleEl);
@@ -153,16 +141,12 @@ export function displayIceberg(levels, type) {
         const li = document.createElement('li');
         li.textContent = fact.name || 'Unnamed Fact';
         
+        // Change li click to toggle all fact details in the level
         li.addEventListener('click', () => {
-          if (window.icebergApp && window.icebergApp.icebergData) {
-            const currentLevelData = window.icebergApp.icebergData.find(l => l.depth === level.depth);
-            if (currentLevelData) {
-                toggleAllFactDetails(currentLevelData.facts, levelDiv);
-            }
-          }
+          toggleAllFactDetails(level.facts, levelDiv);
         });
         
-        li.style.animationDelay = `${(factIndex * 0.1)}s`; // Corrected delay calculation
+        li.style.animationDelay = `${(factIndex * 0.1)}s`;
         entriesList.appendChild(li);
       });
     } else {
@@ -188,37 +172,58 @@ export function toggleAllFactDetails(facts, levelDiv) {
   const entriesList = levelDiv.querySelector('.entries');
   if (!entriesList) return;
   
-  const listItems = Array.from(entriesList.querySelectorAll('li')); // Ensure it's an array
+  const listItems = entriesList.querySelectorAll('li');
   
+  // Check if any panels are currently open
   const hasOpenPanels = entriesList.querySelector('.panel-content.active');
   
+  // First, remove all existing panels
   entriesList.querySelectorAll('.panel-content').forEach(panel => {
     panel.classList.remove('active');
     panel.style.maxHeight = '0px';
     setTimeout(() => panel.remove(), 500);
   });
   
+  // If we had open panels, we're done (we just closed them)
   if (hasOpenPanels) return;
   
+  // Otherwise, create and open all panels
   facts.forEach((fact, index) => {
     if (index < listItems.length) {
       const listItem = listItems[index];
-      // Check if this list item is one that should have a panel (i.e., not 'No facts available')
-      if (listItem.textContent !== 'No facts available for this level.') {
-        const panel = document.createElement('div');
-        panel.className = 'panel-content';
-        panel.innerHTML = generateEntryContent(fact);
-        
-        listItem.parentNode.insertBefore(panel, listItem.nextSibling);
-        
-        void panel.offsetWidth;
-        
-        panel.classList.add('active');
-        panel.style.maxHeight = panel.scrollHeight + "px";
-      }
+      const panel = document.createElement('div');
+      panel.className = 'panel-content';
+      panel.innerHTML = generateEntryContent(fact);
+      
+      // Insert after the list item
+      listItem.parentNode.insertBefore(panel, listItem.nextSibling);
+      
+      // Force reflow
+      void panel.offsetWidth;
+      
+      // Open the panel
+      panel.classList.add('active');
+      panel.style.maxHeight = panel.scrollHeight + "px";
     }
   });
 }
+
+/**
+ * DEPRECATED: Now using toggleAllFactDetails instead
+ * Toggles the visibility of the detailed information panel for a fact.
+ */
+export function toggleFactDetails(fact, element) {
+  // This function is kept for backward compatibility
+  // but we now use toggleAllFactDetails instead
+  const levelDiv = element.closest('.level');
+  const facts = window.icebergApp.icebergData.find(level => 
+    level.depth === parseInt(levelDiv.dataset.depth)
+  )?.facts || [];
+  
+  toggleAllFactDetails(facts, levelDiv);
+}
+
+export { getLevelTitle } from './utils/icebergUtils.js';
 
 /**
  * Displays a temporary notification message on the screen.
@@ -230,10 +235,12 @@ export function showNotification(message) {
   notification.textContent = message;
   document.body.appendChild(notification);
 
+  // Trigger fade in
   setTimeout(() => {
     notification.classList.add('visible');
   }, 10);
 
+  // Fade out and remove after 5 seconds
   setTimeout(() => {
     notification.classList.remove('visible');
     notification.classList.add('fade-out');
@@ -241,6 +248,6 @@ export function showNotification(message) {
       if (notification.parentNode) {
         notification.parentNode.removeChild(notification);
       }
-    }, 500); 
+    }, 500); // Wait for fade-out animation
   }, 5000);
 }

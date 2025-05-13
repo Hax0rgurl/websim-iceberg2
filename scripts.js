@@ -1,9 +1,9 @@
 // Main application logic
-import { setupUI, updatePlaceholder as updatePlaceholderUI, toggleButtonState, setProgress, resetProgress } from '/modules/ui.js'; 
-import { generateIceberg } from '/modules/icebergGeneration.js';
-import { downloadAllResearch } from '/modules/download.js';
-import { saveToGallery, openGallery, closeGallery } from '/modules/gallery.js';
-import { getCurrentUser } from '/modules/user.js';
+import { setupUI, updatePlaceholder as updatePlaceholderUI, toggleButtonState, setProgress, resetProgress } from './modules/ui.js'; 
+import { generateIceberg } from './modules/icebergGeneration.js';
+import { downloadAllResearch } from './modules/download.js';
+import { saveToGallery, openGallery, closeGallery } from './modules/gallery.js';
+import { getCurrentUser } from './modules/user.js';
 
 // Global state
 let icebergDataGlobal = []; 
