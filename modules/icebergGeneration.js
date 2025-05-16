@@ -4,6 +4,7 @@ import { getLevelTitle as getIcebergLevelTitleForDisplay } from './utils/iceberg
 
 /**
  * Generates the iceberg chart based on user input.
+ * Manages UI state (buttons, progress bar) and calls AI services.
  */
 export async function generateIceberg(topic, type, levels, quickMode, room) {
   const generateBtn = document.getElementById('generateBtn');
@@ -16,45 +17,58 @@ export async function generateIceberg(topic, type, levels, quickMode, room) {
     return;
   }
   
+  // Ensure levels are within a reasonable range (3-20).
   levels = Math.min(20, Math.max(3, parseInt(levels) || 5));
 
+  // --- UI Updates: Start Generation ---
   toggleButtonState(generateBtn, true, 'Generating...');
-  resetProgress();
-  icebergChart.innerHTML = '<p>Generating iceberg structure...</p>';
-  researchTextEl.textContent = ''; // Clear previous research text from UI
+  resetProgress(); // Reset progress bar for new generation.
+  icebergChart.innerHTML = '<p>Generating iceberg structure (Stage 1/3)...</p>';
+  showNotification("Starting iceberg generation...");
+  if (researchTextEl) researchTextEl.textContent = ''; // Clear previous research text from UI.
   let generatedIcebergData = []; 
-  if (saveToGalleryBtn) saveToGalleryBtn.disabled = true;
+  if (saveToGalleryBtn) saveToGalleryBtn.disabled = true; // Disable save while generating.
 
   try {
-    localStorage.setItem('lastTopic', topic);
-    setProgress(10); 
+    localStorage.setItem('lastTopic', topic); // Remember last topic for user convenience.
+    setProgress(10); // Initial progress.
+    showNotification(`Requesting ${levels} levels for topic: "${topic}"...`);
 
+    // --- Stage 1: Fetch Iceberg Structure from AI ---
     const aiDataResponse = await generateIcebergData(topic, type, levels);
     generatedIcebergData = aiDataResponse.levels;
-    setProgress(50); 
+    setProgress(50); // AI structure generation complete.
+    showNotification("Iceberg structure received from AI.");
 
+    // Notify user if AI returned fewer levels than requested.
     if (aiDataResponse.adjustedLevels && aiDataResponse.adjustedLevels < levels) {
-      showNotification(`Generated ${aiDataResponse.adjustedLevels} levels instead of ${levels} due to complexity or content limits.`);
+      showNotification(`AI adjusted to ${aiDataResponse.adjustedLevels} levels due to complexity/content limits.`);
       const levelCountInput = document.getElementById('levelCount');
       if (levelCountInput) levelCountInput.value = aiDataResponse.adjustedLevels;
     }
 
     if (!generatedIcebergData || generatedIcebergData.length === 0) {
-      throw new Error("Received no data from AI. Please try again.");
+      throw new Error("Received no valid data from AI. Please try a different topic or fewer levels.");
     }
     
-    // Generate and store research text. This will also update the hidden <pre> tag.
-    // It's important that this uses the 'type' and 'topic' consistent with the generation.
+    // --- Stage 2: Generate Research Text (locally) & Prepare for Images ---
+    // This uses the 'type' and 'topic' consistent with the generation.
     const currentResearchText = generateResearchText(generatedIcebergData, type, topic); 
-    if (researchTextEl) researchTextEl.textContent = currentResearchText; // Update UI element if it exists
-    console.log("Research text generated:", currentResearchText.substring(0,100) + "...");
+    if (researchTextEl) researchTextEl.textContent = currentResearchText; // Update hidden UI element.
+    console.log("Research text generated locally:", currentResearchText.substring(0,100) + "...");
+    showNotification("Research text compiled.");
 
-
+    // --- Stage 3: Fetch Images (if not quickMode) ---
     if (!quickMode) {
-      icebergChart.innerHTML = '<p>Fetching images...</p>';
-      await fetchAllImages(generatedIcebergData); 
+      icebergChart.innerHTML = '<p>Fetching images for facts (Stage 2/3)...</p>';
+      showNotification("Starting image generation for facts...");
+      // `fetchAllImages` will update progress internally from 50% to 100%.
+      await fetchAllImages(generatedIcebergData, (factName, status) => {
+        showNotification(`Image for "${factName}": ${status}`);
+      });
     } else {
-      // Assign placeholder images for quick mode
+      // Assign placeholder images for quick mode.
+      showNotification("Quick mode: Assigning placeholder images.");
       generatedIcebergData.forEach(level => {
         if (level.facts && Array.isArray(level.facts)) {
           level.facts.forEach(fact => {
@@ -62,79 +76,82 @@ export async function generateIceberg(topic, type, levels, quickMode, room) {
           });
         }
       });
-      setProgress(100); // Quick mode skips image fetching, so jump to 100%
+      setProgress(100); // Quick mode skips image fetching, so jump to 100%.
     }
 
+    // --- Final Stage: Display Iceberg and Update Global State ---
+    showNotification("Displaying iceberg chart (Stage 3/3)...");
     displayIceberg(generatedIcebergData, type);
     
-    // Update global app state with the new iceberg data AND the generated research text
+    // Update global app state with the new iceberg data AND the generated research text.
+    // This makes it available for download and gallery saving.
     window.icebergApp.setIcebergData(generatedIcebergData, currentResearchText); 
     
     if (room && generatedIcebergData.length > 0 && saveToGalleryBtn) {
-      saveToGalleryBtn.disabled = false;
+      saveToGalleryBtn.disabled = false; // Enable save button if successful.
     }
+    showNotification("Iceberg generation complete!");
     
   } catch (error) {
     console.error('Error generating iceberg:', error);
     icebergChart.innerHTML = `<p style="color: red;">Error generating iceberg: ${error.message}</p>`;
-    alert('Error generating iceberg: ' + error.message);
+    showNotification(`Error: ${error.message}`);
+    alert('Error generating iceberg: ' + error.message); // Also show an alert for critical errors.
     setProgress(0); 
   } finally {
-    toggleButtonState(generateBtn, false, 'Generate');
+    toggleButtonState(generateBtn, false, 'Generate'); // Re-enable generate button.
   }
 }
 
 /**
- * Generates a detailed text representation of the iceberg data.
+ * Generates a detailed text representation of the iceberg data for display or download.
  * @param {Array} levelsData - The array of iceberg levels.
- * @param {string} type - The type of iceberg (e.g., 'custom', 'mystery').
- * @param {string} topic - The topic of the iceberg.
+ * @param {string} type - The type of iceberg (e.g., 'custom', 'mystery'). Used for level titles.
+ * @param {string} topic - The topic of the iceberg. Used for the header.
  * @returns {string} The generated research text.
  */
 export function generateResearchText(levelsData, type, topic) { 
-  const researchTextEl = document.getElementById('researchText'); // Still useful for quick UI update
+  const researchTextEl = document.getElementById('researchText'); // Still useful for quick UI update of hidden pre tag.
   
-  // Ensure levelsData is an array before reducing
+  // Ensure levelsData is an array before processing.
   if (!Array.isArray(levelsData)) {
     console.error("generateResearchText: levelsData is not an array.", levelsData);
     return `Error: Invalid data provided for research text generation. Topic: ${topic}, Type: ${type}`;
   }
 
   const researchContent = levelsData.reduce((acc, level) => {
-    // Ensure level is an object and has a depth property
+    // Ensure level is an object and has a depth property for robust processing.
     if (typeof level !== 'object' || level === null || typeof level.depth !== 'number') {
       console.warn("Skipping invalid level structure in generateResearchText:", level);
-      return acc;
+      return acc; // Skip this malformed level.
     }
+    // Use `getIcebergLevelTitleForDisplay` for consistent titling.
     acc += `\n=== Level ${level.depth} - ${getIcebergLevelTitleForDisplay(level.depth, type)} ===\n\n`;
     
     if (level.facts && Array.isArray(level.facts)) {
       level.facts.forEach(fact => {
-        // Ensure fact is an object
+        // Ensure fact is an object.
         if (typeof fact !== 'object' || fact === null) {
           console.warn("Skipping invalid fact structure in generateResearchText:", fact);
-          return;
+          return; // Skip this malformed fact.
         }
         acc += `--- ${fact.name || 'Unnamed Fact'} ---\n`;
         acc += `Description: ${fact.description || 'N/A'}\n`;
         acc += `Significance: ${fact.significance || 'N/A'}\n`;
-        if (fact.controversy) {
+        if (fact.controversy) { // Only add controversy if it exists.
           acc += `Controversy: ${fact.controversy}\n`;
         }
-        acc += `\n`;
+        acc += `\n`; // Add a blank line for readability between facts.
       });
     } else {
        acc += `No facts available for this level.\n\n`;
     }
     return acc;
-  }, `COMPLETE RESEARCH: ${topic ? topic.toUpperCase() : 'UNTITLED'}\nGenerated: ${new Date().toLocaleString()}\nType: ${type || 'custom'}\nLevels: ${levelsData.length}\n`);
+  }, `COMPLETE RESEARCH: ${topic ? topic.toUpperCase() : 'UNTITLED ICEBERG'}\nGenerated: ${new Date().toLocaleString()}\nType: ${type || 'custom'}\nLevels: ${levelsData.length}\n`);
 
-  // Update the hidden pre tag if it exists, for potential direct use or debugging
+  // Update the hidden <pre> tag if it exists. This is for potential direct use or debugging.
   if (researchTextEl) {
     researchTextEl.textContent = researchContent;
-  } else {
-    // This is not critical if the function returns the content, but good to know.
-    console.warn("Research <pre> element not found. UI won't show raw text, but download should use returned content.");
   }
   return researchContent; 
 }

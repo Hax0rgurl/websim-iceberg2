@@ -1,13 +1,14 @@
-import { setProgress } from './ui.js';
+import { setProgress, showNotification } from './ui.js';
 
-// Configuration from user's "working" project
+// Configuration for AI interactions
 const AI_CONFIG = {
   systemPrompt: "You are an expert iceberg chart creator specializing in generating factual, informative, and progressively more obscure information. You output valid JSON.",
-  imageApiUrl: 'https://image.pollinations.ai/prompt/', // Used as fallback
-  maxTokens: 4000, // This might be used if websim.chat.completions.create supports it
-  temperature: 0.7 // This might be used if websim.chat.completions.create supports it
+  imageApiUrl: 'https://image.pollinations.ai/prompt/', // Fallback image API
+  maxTokens: 4000, // Potential future use if websim.chat.completions.create supports it
+  temperature: 0.7 // Potential future use
 };
 
+// Domain-specific instructions and titles for 'custom' type icebergs
 const domainMapping = {
   food: {
     instructions: `
@@ -100,7 +101,7 @@ function determineDomain(topic) {
 }
 
 /**
- * Fetches iceberg data from the AI API. (Replaces old fetchIcebergData)
+ * Fetches iceberg data from the AI API.
  * @param {string} topic - The topic for the iceberg.
  * @param {string} type - The type of iceberg (custom, mystery, danger, fiction).
  * @param {number} levels - The number of levels for the iceberg.
@@ -113,6 +114,7 @@ export async function generateIcebergData(topic, type, levels) {
 
   try {
     const prompt = generateIcebergPromptInternal(topic, type, levels);
+    showNotification(`Sending request to AI for "${topic}" (${levels} levels)...`);
     
     const completion = await websim.chat.completions.create({
       messages: [
@@ -120,78 +122,75 @@ export async function generateIcebergData(topic, type, levels) {
         { role: "user", content: prompt }
       ],
       json: true,
-      // temperature: AI_CONFIG.temperature, // Add if supported by websim
-      // max_tokens: AI_CONFIG.maxTokens // Add if supported by websim
     });
 
     if (!completion || !completion.content) {
       throw new Error("AI response was empty or invalid.");
     }
+    showNotification("AI response received, parsing...");
 
     let parsedResult;
     try {
       parsedResult = (typeof completion.content === 'string') ? JSON.parse(completion.content) : completion.content;
     } catch (error) {
-      console.error("Error parsing JSON response:", error);
-      console.log("Raw AI response:", completion.content);
-      throw new Error("Failed to parse the AI's JSON response. The structure might be incorrect.");
+      console.error("Error parsing JSON response from AI:", error);
+      console.log("Raw AI response content:", completion.content);
+      throw new Error("Failed to parse the AI's JSON response. The structure might be incorrect or not valid JSON.");
     }
 
     if (!parsedResult || !Array.isArray(parsedResult.levels)) {
-      console.log("Parsed AI response:", parsedResult);
-      throw new Error("AI response is missing the 'levels' array or has an invalid structure.");
+      console.log("Parsed AI response (unexpected structure):", parsedResult);
+      throw new Error("AI response is missing the 'levels' array or has an invalid overall structure.");
     }
     
-    // Enforce facts per level and validate structure
     const validatedAndTrimmedLevels = parsedResult.levels.map(level => {
       if (!level || typeof level.depth !== 'number' || !Array.isArray(level.facts)) {
-        console.warn("Invalid level structure received from AI, skipping level:", level);
-        return null; // This level will be filtered out later
+        console.warn("Invalid level structure received from AI, skipping this level:", level);
+        return null;
       }
       
-      // Filter for facts that have the essential fields and trim to max 3 facts
       const validFacts = level.facts.filter(fact => 
         fact && 
         typeof fact.name === 'string' && fact.name.trim() !== '' &&
         typeof fact.description === 'string' && fact.description.trim() !== '' &&
         typeof fact.significance === 'string' && fact.significance.trim() !== '' &&
         typeof fact.imagePrompt === 'string' && fact.imagePrompt.trim() !== ''
-      ).slice(0, 3); // Take only the first 3 valid facts
+      ).slice(0, 3);
 
       if (validFacts.length < level.facts.length && level.facts.length > 3) {
           console.warn(`Level ${level.depth} from AI had ${level.facts.length} facts, trimmed to ${validFacts.length} valid facts (max 3).`);
       } else if (validFacts.length < 3 && level.facts.length >= 3) {
-          console.warn(`Level ${level.depth} from AI had ${level.facts.length} facts, but only ${validFacts.length} were considered valid. Expected 3.`);
+          console.warn(`Level ${level.depth} from AI had ${level.facts.length} facts, but only ${validFacts.length} were considered valid according to schema. Expected 3.`);
       } else if (validFacts.length < 3 && level.facts.length < 3) {
            console.warn(`Level ${level.depth} from AI provided ${level.facts.length} facts, and ${validFacts.length} were valid. Expected 3.`);
       }
       
       return {
-        ...level, // Keep original level depth and title
+        ...level, 
         facts: validFacts 
       };
-    }).filter(level => level !== null && level.facts.length > 0); // Remove any levels that became null or empty after validation
+    }).filter(level => level !== null && level.facts.length > 0);
 
     const result = { levels: validatedAndTrimmedLevels };
     
     if (result.levels.length < parsedResult.levels.length) { 
-        console.warn(`After validation and trimming facts, number of valid levels is ${result.levels.length}, originally ${parsedResult.levels.length} from AI. Some levels might have been removed due to lacking valid facts.`);
+        console.warn(`After validation and trimming facts, number of valid levels is ${result.levels.length}, (originally ${parsedResult.levels.length} from AI). Some levels might have been removed due to lacking valid facts or malformed structure.`);
     }
     
-    // Report if AI returned fewer levels than requested initially
     if (parsedResult.levels.length < levels) {
-      console.warn(`AI returned ${parsedResult.levels.length} levels (before validation), requested ${levels}.`);
-      // adjustedLevels refers to the number of *levels*, not facts per level.
-      // If our validation reduces the number of levels further, that's a quality issue with AI response.
-      result.adjustedLevels = result.levels.length; 
+      console.warn(`AI returned ${parsedResult.levels.length} levels (before validation), while ${levels} were requested.`);
+      result.adjustedLevels = result.levels.length;
     }
     
+    showNotification("AI data parsed and validated.");
     return result;
 
   } catch (error) {
     console.error("Error calling LLM API (generateIcebergData):", error);
+    showNotification(`AI Error: ${error.message.substring(0,100)}...`);
      if (levels > 5 && (error.message.includes('token') || error.message.includes('limit') || error.message.includes('capacity') || error.message.includes('size'))) {
       console.warn(`AI error suggests complexity/size issue. Retrying with ${Math.max(3, Math.min(5, levels - 2))} levels.`);
+      showNotification(`Retrying with fewer levels due to AI capacity limits...`);
       const adjustedLevelsOnRetry = Math.max(3, Math.min(5, levels - 2));
       const retryResult = await generateIcebergData(topic, type, adjustedLevelsOnRetry);
       return { 
@@ -205,9 +204,9 @@ export async function generateIcebergData(topic, type, levels) {
 
 function generateIcebergPromptInternal(topic, type, levels) {
   let specificInstructions = '';
-  let domain = 'default'; // Default domain
+  let domain = 'default'; 
   
-  if (type === 'custom') { // Domain-specific instructions only apply if type is 'custom'
+  if (type === 'custom') { 
     domain = determineDomain(topic);
     specificInstructions = domainMapping[domain].instructions;
   }
@@ -277,7 +276,6 @@ function generateLevelGuidelinesInternal(type, levels, domain) {
   let guidelines = '';
   for (let i = 1; i <= levels; i++) {
     const title = getLevelTitleInternal(i, type, domain);
-    // For AI prompt, just use the title directly, not "Level X (Title)" structure unless type isn't custom.
     const displayTitle = (type === 'custom' || type === 'fiction') ? title : `Level ${i} (${title})`;
     guidelines += `- ${displayTitle}: ${getLevelDescriptionInternal(i, type, levels)}\n`;
   }
@@ -290,9 +288,9 @@ function getLevelTitleInternal(depth, type, domain = 'default') {
     titlesSet = { 1: 'Safe', 2: 'Caution', 3: 'Warning', 4: 'Danger', 5: 'Extreme Danger', 6: 'Critical', 7: 'Deadly', 8: 'Cataclysmic', 9: 'Apocalyptic', 10: 'Extinction Level', 11: 'Cosmic Threat', 12: 'Reality Warping', 13: 'Unspeakable', 14: 'Beyond Hazard', 15: 'Omega Point', 16: 'The Final Warning', 17: 'Oblivion Beckons', 18: 'Absolute Peril', 19: 'Inevitable Doom', 20: 'The End of All Things'};
   } else if (type === 'mystery') {
     titlesSet = { 1: 'Common Knowledge', 2: 'Lesser Known', 3: 'Hidden Truth', 4: 'Obscure Lore', 5: 'Enigmatic Tales', 6: 'Forbidden Secrets', 7: 'Ancient Puzzles', 8: 'Unsolved Cases', 9: 'Veiled Histories', 10: 'Whispers from the Void', 11: 'Eldritch Riddles', 12: 'Forgotten Mysteries', 13: 'The Great Unknown', 14: 'Codes & Ciphers', 15: 'Esoteric Knowledge', 16: 'Paradoxes', 17: 'Quantum Enigmas', 18: 'Cosmic Questions', 19: 'Beyond Comprehension', 20: 'The Ultimate Mystery'};
-  } else if (type === 'fiction') { // Titles for fiction
+  } else if (type === 'fiction') { 
     titlesSet = { 1: 'Prologue', 2: 'Chapter I: The Call', 3: 'Chapter II: First Trials', 4: 'Chapter III: Rising Action', 5: 'Chapter IV: The Turning Point', 6: 'Chapter V: Darkest Hour', 7: 'Chapter VI: Revelations', 8: 'Chapter VII: The Climax', 9: 'Chapter VIII: Aftermath', 10: 'Epilogue: New Beginnings', 11: 'Lost Pages', 12: 'Apocrypha', 13: 'The Forbidden Chapter', 14: 'Alternate Endings', 15: 'Genesis of Legends', 16: 'The Elder Scrolls', 17: 'Chronicles of the Unseen', 18: 'Echoes of the Past', 19: 'Future Foretold', 20: 'The Grand Design'};
-  } else { // 'custom' or default fallback
+  } else { 
     titlesSet = domainMapping[domain] ? domainMapping[domain].titles : domainMapping['default'].titles;
   }
   return titlesSet[depth] || `Deep Level ${depth}`;
@@ -332,58 +330,88 @@ function getLevelDescriptionInternal(depth, type, maxLevels) {
 
 /**
  * Fetches images for all facts in the iceberg data.
+ * Iterates through levels and facts, calling `generateImage` for each.
+ * Updates progress bar based on image processing.
  * @param {Array} levelsData - The array of iceberg levels.
- * @returns {Promise<void>} - A promise that resolves when all images are fetched.
+ * @param {Function} imageStatusCallback - Optional callback for individual image status.
+ * @returns {Promise<void>} - A promise that resolves when all images are fetched/processed.
  */
-export async function fetchAllImages(levelsData) {
+export async function fetchAllImages(levelsData, imageStatusCallback) {
   const imagePromises = [];
-  let totalImages = 0;
+  let totalImagesToFetch = 0;
   let processedImages = 0;
 
   levelsData.forEach(level => {
     if (level.facts && Array.isArray(level.facts)) {
       level.facts.forEach(fact => {
-        totalImages++;
-        const promise = generateImage(fact) 
-          .then(imageUrl => {
-            fact.imageURL = imageUrl; 
-          })
-          .catch(err => {
-            console.error(`Failed to process image for ${fact.name}: ${err}`);
-            fact.imageURL = `${AI_CONFIG.imageApiUrl}${encodeURIComponent(fact.imagePrompt || 'Error Generating Image')}?nologo=true&seed=${Math.floor(Math.random() * 1000000)}&width=300&height=300`; 
-          })
-          .finally(() => {
-            processedImages++;
-            const imageProgress = totalImages > 0 ? (processedImages / totalImages) * 50 : 0;
-            setProgress(50 + imageProgress); 
-          });
-        imagePromises.push(promise);
+        if (fact.imagePrompt && fact.imagePrompt.trim() !== '') { 
+            totalImagesToFetch++;
+        }
       });
     }
   });
 
-  if (imagePromises.length === 0) {
-    console.warn("No facts found to generate images for.");
+  if (totalImagesToFetch === 0) {
+    console.warn("No valid image prompts found in facts. Skipping image generation phase.");
+    showNotification("No images to generate (no valid prompts found).");
     setProgress(100); 
     return;
   }
+  
+  showNotification(`Preparing to generate ${totalImagesToFetch} images...`);
 
-  await Promise.all(imagePromises);
+  levelsData.forEach(level => {
+    if (level.facts && Array.isArray(level.facts)) {
+      level.facts.forEach(fact => {
+        if (fact.imagePrompt && fact.imagePrompt.trim() !== '') {
+            const promise = generateImage(fact) 
+              .then(imageUrl => {
+                fact.imageURL = imageUrl; 
+                if(imageStatusCallback) imageStatusCallback(fact.name || 'Unnamed Fact', 'Success');
+              })
+              .catch(err => {
+                console.error(`Failed to process image for ${fact.name || 'Unnamed Fact'}: ${err}`);
+                fact.imageURL = `${AI_CONFIG.imageApiUrl}${encodeURIComponent(fact.imagePrompt || 'Error Generating Image')}?nologo=true&seed=${Math.floor(Math.random() * 1000000)}&width=300&height=300`; 
+                if(imageStatusCallback) imageStatusCallback(fact.name || 'Unnamed Fact', `Error - Using Fallback`);
+              })
+              .finally(() => {
+                processedImages++;
+                const imagePhaseProgress = totalImagesToFetch > 0 ? (processedImages / totalImagesToFetch) * 50 : 0;
+                setProgress(50 + imagePhaseProgress); 
+                console.log(`Image progress: ${processedImages}/${totalImagesToFetch} for "${fact.name || 'Unnamed Fact'}"`);
+              });
+            imagePromises.push(promise);
+        } else {
+            fact.imageURL = `https://via.placeholder.com/300?text=No+Prompt+For+${encodeURIComponent(fact.name || 'Fact')}`;
+        }
+      });
+    }
+  });
+
+  await Promise.all(imagePromises); 
   setProgress(100); 
+  showNotification("All image processing complete.");
 }
 
 /**
  * Generates an image for a given fact using its imagePrompt.
- * Critically, uses 300x300 dimensions to avoid memory issues.
- * @param {object} fact - The fact object containing imagePrompt.
+ * Prioritizes `websim.imageGen` and falls back to Pollinations.ai.
+ * Critically, uses 300x300 dimensions to manage performance and memory,
+ * which was a key fix for previous "Array buffer allocation failed" errors during zipping.
+ * @param {object} fact - The fact object containing `imagePrompt` and `name`.
  * @returns {Promise<string>} - A promise that resolves to the image URL.
  */
 async function generateImage(fact) { 
   const prompt = fact.imagePrompt;
+  const factName = fact.name || 'Unnamed Fact';
+
   if (!prompt) {
-    console.warn(`Fact "${fact.name}" is missing an imagePrompt.`);
-    return `https://via.placeholder.com/300?text=No+Prompt+For+${encodeURIComponent(fact.name || 'Fact')}`;
+    console.warn(`Fact "${factName}" is missing an imagePrompt. Using placeholder.`);
+    return `https://via.placeholder.com/300?text=No+Prompt+For+${encodeURIComponent(factName)}`;
   }
+  
+  showNotification(`Generating image for: "${factName}"...`);
+  console.log(`Attempting image generation for [${factName}]: "${prompt}"`);
 
   try {
     if (typeof websim !== 'undefined' && websim.imageGen) {
@@ -393,18 +421,19 @@ async function generateImage(fact) {
         height: 300, 
       });
       if (result && result.url) {
+        console.log(`Websim image generated for [${factName}]: ${result.url}`);
         return result.url;
       }
-      console.warn("Websim image generation did not return a valid URL, falling back.");
+      console.warn(`Websim image generation for [${factName}] did not return a valid URL. Falling back.`);
     } else {
-      console.log("Websim image generation not available, using Pollinations.ai.");
+      console.log("Websim image generation service not available. Using Pollinations.ai fallback.");
     }
   } catch (websimError) {
-    console.warn(`Websim image generation failed for "${prompt}": ${websimError.message}. Falling back.`);
+    console.warn(`Websim image generation failed for [${factName}] ("${prompt}"): ${websimError.message}. Falling back to Pollinations.ai.`);
   }
 
-  console.log(`Using Pollinations.ai fallback for image prompt: "${prompt}"`);
-  const seed = Math.floor(Math.random() * 1000000);
+  console.log(`Using Pollinations.ai fallback for [${factName}], prompt: "${prompt}"`);
+  const seed = Math.floor(Math.random() * 1000000); 
   const encodedPrompt = encodeURIComponent(prompt);
   return `${AI_CONFIG.imageApiUrl}${encodedPrompt}?nologo=true&seed=${seed}&width=300&height=300`;
 }

@@ -7,6 +7,7 @@ class IcebergCards {
         this.room = room;
         this.currentUser = currentUser;
 
+        // DOM element references
         this.cardsContainer = document.getElementById("cards-container");
         this.messageContainer = document.getElementById("message-container");
         this.messageTitle = document.getElementById("message-title");
@@ -17,91 +18,100 @@ class IcebergCards {
         this.canvas = document.getElementById("particle-canvas");
         this.ctx = this.canvas ? this.canvas.getContext("2d") : null;
 
-        this.icebergEntries = [];
-        this.particles = [];
+        // State variables
+        this.icebergEntries = []; // Stores fetched iceberg entries from the database.
+        this.particles = []; // For canvas particle animation.
         this.particleColors = ["#9969ff", "#ff69a1", "#69b4ff", "#ff9f69"];
-        this.selectedCardData = null;
-        this.isRevealed = false;
-        this.unsubscribeGallery = null; 
+        this.selectedCardData = null; // Data of the currently selected/revealed card.
+        this.isRevealed = false; // Flag if the message/details panel is open.
+        this.unsubscribeGallery = null; // Function to unsubscribe from Websim data updates.
 
         this.init();
     }
 
     init() {
+        // Event listener for closing the details message.
         if (this.closeMessageBtn) {
             this.closeMessageBtn.addEventListener("click", () => this.hideMessage());
         }
+        // Event listener for downloading the selected iceberg from the details message.
         if (this.downloadMessageBtn) {
             this.downloadMessageBtn.addEventListener("click", () => this.downloadSelectedIceberg());
         }
 
+        // Setup canvas for particle effects if available.
         if (this.canvas && this.ctx) {
             this.setupCanvas();
-            this.animateParticles();
+            this.animateParticles(); // Start animation loop.
         } else {
             console.warn("Canvas for particle effects not found or context could not be created.");
         }
     }
 
     /**
-     * Loads iceberg entries from Websim's persistent record storage using subscription.
-     * Relies on the subscription callback to populate data and update UI.
+     * Loads iceberg entries from Websim's persistent record storage using a subscription.
+     * The subscription automatically updates the UI when data changes in the 'iceberg_charts' collection.
      */
     async loadData() {
         if (!this.room) {
             console.error("Websim room not available for loading gallery data.");
-            if (this.cardsContainer) this.cardsContainer.innerHTML = "<p style='color: #ff6b6b; text-align: center; width: 100%;'>Error: Connection not available for gallery.</p>";
+            if (this.cardsContainer) this.cardsContainer.innerHTML = "<p class='no-items-message' style='color: #ff6b6b;'>Error: Connection not available.</p>";
             return;
         }
 
-        // If there's an existing unsubscribe function, it means we are already subscribed from a previous call
-        // within this instance's lifetime without being closed/cleaned up. Clean it up.
+        // If an existing subscription is active for this instance, clean it up before creating a new one.
+        // This prevents multiple subscriptions if `loadData` is called multiple times on the same instance.
         if (this.unsubscribeGallery) {
-            console.warn("loadData called while a subscription was already active for this instance. Cleaning up old subscription first.");
+            console.warn("loadData called while a subscription was already active. Cleaning up old subscription.");
             this.unsubscribeGallery();
             this.unsubscribeGallery = null;
         }
         
-        // Always establish a new subscription when loadData is called.
-        // (closeGallery should have handled unsubscribing for a closed modal).
         try {
+            // Display a loading message while data is being fetched.
             if (this.cardsContainer) {
-                 this.cardsContainer.innerHTML = "<p class='no-items-message' style='color: white; text-align: center; width: 100%;'>Loading gallery items...</p>";
+                 this.cardsContainer.innerHTML = "<p class='no-items-message'>Loading gallery items...</p>";
             }
 
+            // Subscribe to the 'iceberg_charts' collection.
+            // The callback function will be invoked initially with the current data,
+            // and then subsequently whenever the data changes in the collection.
             this.unsubscribeGallery = this.room.collection('iceberg_charts').subscribe(entries => {
                 // Check if the gallery (specifically cardsContainer) is still part of the visible DOM.
-                // offsetParent will be null if the element or its parents are display:none.
+                // `offsetParent` will be null if the element or its parents are `display:none`.
+                // This prevents attempting to update UI that isn't visible, which can be inefficient.
                 if (!this.cardsContainer || this.cardsContainer.offsetParent === null) {
                     console.log("Gallery cards container is not visible, deferring UI update from subscription.");
-                    // Store data so it's fresh if gallery becomes visible later, but don't render.
+                    // Store data so it's fresh if gallery becomes visible later, but don't render yet.
                     this.icebergEntries = entries.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
                     return;
                 }
 
                 console.log(`Gallery subscription update: Received ${entries.length} iceberg entries.`);
+                // Sort entries by creation date, newest first.
                 this.icebergEntries = entries.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-                this.createCardsUI(); // Update UI with new/current entries
+                this.createCardsUI(); // Re-render the cards UI with the new/updated entries.
             });
-            // The subscription fires immediately with the current list, so no need for a separate getList().
+            // Note: The subscription fires immediately with the current list, so a separate `getList()` call is not needed here.
 
         } catch (error) {
             console.error("Error setting up gallery data subscription:", error);
-            if (this.cardsContainer) this.cardsContainer.innerHTML = "<p style='color: #ff6b6b; text-align: center; width: 100%;'>Error loading gallery items. Check console.</p>";
+            if (this.cardsContainer) this.cardsContainer.innerHTML = "<p class='no-items-message' style='color: #ff6b6b;'>Error loading gallery. Check console.</p>";
         }
     }
     
     /**
      * Unsubscribes from gallery data updates.
+     * This should be called when the gallery is closed or the component is destroyed
+     * to prevent memory leaks and unnecessary background updates.
      */
     unsubscribeFromData() {
         if (this.unsubscribeGallery) {
-            this.unsubscribeGallery();
+            this.unsubscribeGallery(); // Call the unsubscribe function returned by `room.collection().subscribe()`.
             this.unsubscribeGallery = null;
             console.log("Unsubscribed from gallery data updates.");
         }
     }
-
 
     createCardsUI() {
         if (!this.cardsContainer) {
@@ -111,7 +121,7 @@ class IcebergCards {
         this.cardsContainer.innerHTML = ""; // Clear previous cards
         
         if (this.icebergEntries.length === 0) {
-            this.cardsContainer.innerHTML = "<p class='no-items-message' style='color: white; text-align: center; width: 100%;'>The gallery is empty. Create and save an iceberg to be the first!</p>";
+            this.cardsContainer.innerHTML = "<p class='no-items-message'>The gallery is empty. Create and save an iceberg to be the first!</p>";
             return;
         }
 
@@ -159,7 +169,7 @@ class IcebergCards {
             this.cardsContainer.appendChild(cardElement);
         });
     }
-    
+
     getSymbolForType(type) {
         switch (type) {
             case 'mystery': return '❓';
@@ -185,22 +195,26 @@ class IcebergCards {
 
     revealMessage(cardData) {
         this.isRevealed = true;
-        this.selectedCardData = cardData; 
+        this.selectedCardData = cardData; // Store the full data of the card being detailed.
 
         this.messageTitle.textContent = `${cardData.topic || 'Untitled Iceberg'} by ${cardData.username || 'Anonymous'}`;
         
+        // Build HTML for the detailed content view.
         let fullDetailsHtml = `<p><strong>Type:</strong> ${cardData.type || 'custom'}</p>`;
         fullDetailsHtml += `<p><strong>Levels:</strong> ${cardData.levels || (cardData.data ? cardData.data.length : '?')}</p>`;
-        fullDetailsHtml += `<h4>Summary:</h4><p>${cardData.description || 'No summary available.'}</p>`;
+        // Use a more descriptive summary if available.
+        const summary = cardData.description || (cardData.data ? `${cardData.data.length} levels with ${cardData.data.reduce((sum, lvl) => sum + (lvl.facts?.length || 0), 0)} facts.` : 'No summary available.');
+        fullDetailsHtml += `<h4>Summary:</h4><p>${summary}</p>`;
         
         if (cardData.data && Array.isArray(cardData.data)) {
-            fullDetailsHtml += '<h4>Detailed Content:</h4>';
+            fullDetailsHtml += '<h4>Detailed Content Preview:</h4>';
             cardData.data.forEach(level => {
                 fullDetailsHtml += `<h5>${getIcebergLevelTitle(level.depth, cardData.type)}</h5>`;
                 if (level.facts && level.facts.length > 0) {
                     fullDetailsHtml += '<ul>';
                     level.facts.forEach(fact => {
-                        fullDetailsHtml += `<li><strong>${fact.name || 'Unnamed Fact'}</strong>: ${fact.description || 'No description.'}</li>`;
+                        // Show only essential info in this preview. Full details are in the download.
+                        fullDetailsHtml += `<li><strong>${fact.name || 'Unnamed Fact'}</strong>: ${(fact.description || 'No description.').substring(0, 100)}${ (fact.description || '').length > 100 ? '...' : ''}</li>`;
                     });
                     fullDetailsHtml += '</ul>';
                 } else {
@@ -210,15 +224,16 @@ class IcebergCards {
         }
 
         this.messageTextContent.innerHTML = fullDetailsHtml;
-        this.messageContainer.classList.add("visible");
+        this.messageContainer.classList.add("visible"); // Show the message panel.
 
-        if (this.ctx) {
+        // Trigger particle burst effect if canvas is available.
+        if (this.ctx && this.canvas) {
             for (let i = 0; i < 30; i++) { 
-                this.createParticle(window.innerWidth / 2, window.innerHeight / 2, true);
+                this.createParticle(this.canvas.width / 2, this.canvas.height / 2, true); // Burst from center.
             }
         }
     }
-
+    
     hideMessage() {
         this.messageContainer.classList.remove("visible");
         this.isRevealed = false;
@@ -230,8 +245,8 @@ class IcebergCards {
             alert("No iceberg selected for download.");
             return;
         }
-        // Ensure we use the full entry data, whether it's from this.selectedCardData.data or just this.selectedCardData
-        const entryData = this.selectedCardData.data || this.selectedCardData; 
+        // Ensure we use the full entry data. `this.selectedCardData` should hold the complete record.
+        const entryData = this.selectedCardData; 
         const { topic, data, type } = entryData;
 
         if (!data || data.length === 0) {
@@ -239,36 +254,51 @@ class IcebergCards {
             return;
         }
         
-        let researchContent = `Iceberg: ${topic || 'Untitled'}\nType: ${type || 'custom'}\n\n`;
+        // Generate research text content specifically for this iceberg.
+        let researchContent = `Iceberg Topic: ${topic || 'Untitled'}\nType: ${type || 'custom'}\nCreated by: ${entryData.username || 'Anonymous'} on ${new Date(entryData.created_at).toLocaleString()}\n\n`;
         data.forEach(level => {
             researchContent += `\n=== Level ${level.depth} - ${getIcebergLevelTitle(level.depth, type)} ===\n`;
             if (level.facts && Array.isArray(level.facts)) {
                 level.facts.forEach(fact => {
                     researchContent += `\n-- ${fact.name || 'Unnamed Fact'} --\nDescription: ${fact.description || 'N/A'}\nSignificance: ${fact.significance || 'N/A'}\n`;
                     if (fact.controversy) researchContent += `Controversy: ${fact.controversy}\n`;
+                    if (fact.imagePrompt) researchContent += `Image Idea: ${fact.imagePrompt}\n`;
                 });
             }
         });
 
         try {
-            this.downloadMessageBtn.textContent = "Packaging...";
+            this.downloadMessageBtn.textContent = "Packaging (0%)...";
             this.downloadMessageBtn.disabled = true;
             
-            // Create a deep copy of data for zipping to avoid issues if image URLs are modified directly on original data
+            // IMPORTANT: Create a deep copy of the iceberg data (`data`) before passing to `createZipPackage`.
+            // This is because `createZipPackage` might modify the fact objects (e.g., adding `zippedImageFilename`).
+            // A deep copy ensures the original `entryData` (and thus `this.selectedCardData`) remains unchanged.
             const dataForZip = JSON.parse(JSON.stringify(data));
 
-            const zipBlob = await createZipPackage(topic, dataForZip, type, researchContent, (progress) => { /* console.log(`Zip progress: ${progress}%`) */ });
+            const zipBlob = await createZipPackage(
+                topic, 
+                dataForZip, // Pass the deep copy
+                type, 
+                researchContent, 
+                (progress) => { // Progress callback for zipping.
+                    this.downloadMessageBtn.textContent = `Packaging (${Math.round(progress)}%)...`;
+                    console.log(`Gallery item ZIP progress: ${progress}%`);
+                },
+                (message) => { // Notification callback for zipping steps.
+                    console.log(`Gallery ZIP step: ${message}`);
+                }
+            );
             triggerDownload(zipBlob, `${sanitizeFilename(topic || 'iceberg')}_website.zip`);
         } catch (error) {
             console.error("Error creating ZIP for gallery item:", error);
-            alert("Failed to create download package.");
+            alert("Failed to create download package. " + error.message);
         } finally {
             this.downloadMessageBtn.textContent = "Download ZIP";
             this.downloadMessageBtn.disabled = false;
         }
     }
     
-
     createMagicalEffect(element) {
         if (!document.body.contains(element)) return; 
         const rect = element.getBoundingClientRect();
