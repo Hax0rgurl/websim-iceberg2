@@ -24,11 +24,6 @@ export function triggerDownload(blob, filename) {
   link.download = filename;
   document.body.appendChild(link);
   link.click();
-  // Clean up after a short delay to ensure download initiation
-  setTimeout(() => {
-    if (link.parentNode) { // Check if still in DOM before removing
-      document.body.removeChild(link);
-    }
-    URL.revokeObjectURL(url);
-  }, 100);
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }

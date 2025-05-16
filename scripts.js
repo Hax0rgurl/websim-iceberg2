@@ -1,10 +1,9 @@
 // Main application logic
-import { setupUI, updatePlaceholder as updatePlaceholderUI, toggleButtonState, setProgress, resetProgress, showNotification } from './modules/ui.js'; 
-import { generateIceberg, generateResearchText, loadChart as loadChartFromIcebergGeneration } from './modules/icebergGeneration.js';
+import { setupUI, updatePlaceholder as updatePlaceholderUI, toggleButtonState, setProgress, resetProgress } from './modules/ui.js'; 
+import { generateIceberg } from './modules/icebergGeneration.js';
+import { downloadAllResearch } from './modules/download.js';
 import { saveToGallery, openGallery, closeGallery } from './modules/gallery.js';
 import { getCurrentUser } from './modules/user.js';
-import { createZipPackage } from './modules/exporters/zipExporter.js';
-import { sanitizeFilename, triggerDownload } from './modules/utils/fileUtils.js';
 
 // Global state
 let icebergDataGlobal = []; 
@@ -21,7 +20,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   const downloadBtn = document.getElementById('downloadBtn');
   const topicType = document.getElementById('topicType');
   const levelCount = document.getElementById('levelCount');
-  const researchTextEl = document.getElementById('researchText'); 
   const saveToGalleryBtn = document.getElementById('saveToGalleryBtn');
   const viewGalleryBtn = document.getElementById('viewGalleryBtn');
   const galleryModal = document.getElementById('galleryModal');
@@ -93,7 +91,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   
   if (downloadBtn) {
     downloadBtn.addEventListener('click', () => {
-      downloadAllResearch(categoryInput.value.trim(), window.icebergApp.icebergData, topicType.value, researchTextEl);
+      downloadAllResearch(categoryInput.value.trim(), window.icebergApp.icebergData, topicType.value);
     });
   }
   
@@ -117,7 +115,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (saveToGalleryBtn) {
     saveToGalleryBtn.addEventListener('click', () => {
       if (!room) {
-        showNotification("Gallery feature requires Websim connection.");
+        alert("Gallery feature requires Websim connection.");
         return;
       }
       saveToGallery(categoryInput.value.trim(), topicType.value, levelCount.value, window.icebergApp.icebergData, room, currentUser);
@@ -127,7 +125,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (viewGalleryBtn) {
     viewGalleryBtn.addEventListener('click', () => {
       if (!room) {
-        showNotification("Gallery feature requires Websim connection.");
+        alert("Gallery feature requires Websim connection.");
         return;
       }
       openGallery(room, currentUser, icebergCardsInstanceGallery, (instance) => icebergCardsInstanceGallery = instance);
@@ -166,61 +164,4 @@ document.addEventListener('DOMContentLoaded', async () => {
     updatePlaceholder: updatePlaceholderUI, 
   };
   window.icebergApp.setIcebergData(icebergDataGlobal);
-  // Make loadChart available globally for gallery cards or other modules if needed
-  window.icebergApp.loadChart = (chartData) => {
-    if (typeof loadChartFromIcebergGeneration === 'function') {
-      loadChartFromIcebergGeneration(chartData);
-    } else {
-      console.error("loadChart function not available.");
-      showNotification("Error: Could not load chart.");
-    }
-  };
 });
-
-/**
- * Creates a zip file containing the iceberg website and research text.
- */
-async function downloadAllResearch(category, icebergData, currentTopicType, researchTextElement) {
-  if (!category || !icebergData || icebergData.length === 0) {
-    showNotification('Please generate an iceberg chart first!');
-    return;
-  }
-
-  const downloadButton = document.getElementById('downloadBtn');
-  
-  toggleButtonState(downloadButton, true, 'Packaging...');
-  resetProgress(); // Reset progress to 0 before starting package creation
-  setProgress(1); // Show a slight initial progress
-
-  try {
-    let researchContent = researchTextElement.textContent;
-    // Ensure research content is available, generate if not (e.g. if element was hidden or cleared)
-    if (!researchContent || researchContent.trim() === "") {
-      console.warn("Research text element content is empty or missing, re-generating for download.");
-      researchContent = generateResearchText(icebergData, currentTopicType, category);
-      if (researchTextElement) researchTextElement.textContent = researchContent; // Update element if exists
-    }
-    
-    // Pass setProgress directly as the progressCallback
-    const zipBlob = await createZipPackage(category, icebergData, currentTopicType, researchContent, setProgress);
-
-    triggerDownload(zipBlob, `${sanitizeFilename(category)}_iceberg_website.zip`);
-    // setProgress(100); // Progress callback in createZipPackage should handle final 100%
-
-  } catch (error) {
-    console.error('Error downloading research package:', error);
-    showNotification('Error creating download package: ' + error.message);
-    setProgress(0); // Reset progress on error
-  } finally {
-    toggleButtonState(downloadButton, false, 'Download All');
-    // setProgress(100) might be premature if error happened before completion.
-    // Let progress naturally complete or reset on error.
-    // If successful, progress should already be at 100 from the callback.
-    // Add a small delay then reset if not already 100% by error path.
-    setTimeout(() => {
-        if(document.getElementById('progressBar').style.width !== '100%') { 
-            resetProgress(); 
-        }
-    }, 1500);
-  }
-}

@@ -1,19 +1,21 @@
-import { toggleButtonState, showNotification } from './ui.js';
+import { toggleButtonState } from './ui.js';
 
 /**
  * Saves the current iceberg data to the Websim collection.
+ * This function acts as part of the "backend" logic for the gallery,
+ * by persisting iceberg data using Websim's record storage.
  */
 export async function saveToGallery(topic, type, levels, icebergData, room, currentUser) {
   if (!room) {
-    showNotification("Gallery feature requires Websim connection.");
+    alert("Gallery feature requires Websim connection.");
     return;
   }
   if (!icebergData || icebergData.length === 0) {
-    showNotification('Please generate an iceberg chart first!');
+    alert('Please generate an iceberg chart first!');
     return;
   }
   if (!currentUser) {
-    showNotification('Cannot save to gallery: User information not available.');
+    alert('Cannot save to gallery: User information not available.');
     return;
   }
 
@@ -42,30 +44,31 @@ export async function saveToGallery(topic, type, levels, icebergData, room, curr
       topic: topic || 'Untitled Iceberg',
       type: type,
       levels: parseInt(levels) || icebergData.length,
-      data: cleanIcebergData,
+      data: cleanIcebergData, // The iceberg data itself
       timestamp: new Date().toISOString(),
       username: currentUser.username,
       clientId: currentUser.id,
       previewImage: previewImage,
-      likes: 0,
-      liked_by: [],
+      likes: 0, // Future feature: like count
+      liked_by: [], // Future feature: list of users who liked
       factCount: factCount,
       description: `${icebergData.length} levels with ${factCount} facts about ${topic || 'an interesting topic'}.`
     };
 
+    // Creating a record in the 'iceberg_charts' collection. This is the "save to backend" operation.
     const savedItem = await room.collection('iceberg_charts').create(galleryItem);
     console.log("Successfully saved iceberg chart to gallery:", savedItem);
 
     if (window.icebergApp && window.icebergApp.icebergCardsInstance && document.getElementById('galleryModal').style.display === 'block') {
-      window.icebergApp.icebergCardsInstance.loadData();
+      window.icebergApp.icebergCardsInstance.loadData(); // Refresh gallery if open
     }
 
-    showNotification('Your iceberg chart has been saved to the gallery!');
+    alert('Your iceberg chart has been saved to the gallery!');
 
   } catch (error) {
     console.error('Error saving to gallery:', error);
     if (error.stack) console.error(error.stack);
-    showNotification('Error saving to gallery: ' + (error.message || 'Unknown error. Data may be too large or connection issues.'));
+    alert('Error saving to gallery: ' + (error.message || 'Unknown error. Data may be too large or connection issues.'));
   } finally {
     toggleButtonState(saveToGalleryBtn, false, 'Save to Gallery');
   }
@@ -77,7 +80,7 @@ export async function saveToGallery(topic, type, levels, icebergData, room, curr
  */
 export async function openGallery(room, currentUser) {
   if (!room) {
-    showNotification("Gallery feature requires Websim connection.");
+    alert("Gallery feature requires Websim connection.");
     return;
   }
   

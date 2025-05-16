@@ -12,7 +12,7 @@ export async function generateIceberg(topic, type, levels, quickMode, room) {
   const saveToGalleryBtn = document.getElementById('saveToGalleryBtn');
   
   if (!topic) {
-    showNotification('Please enter a topic.');
+    alert('Please enter a topic.');
     return;
   }
   
@@ -73,7 +73,7 @@ export async function generateIceberg(topic, type, levels, quickMode, room) {
   } catch (error) {
     console.error('Error generating iceberg:', error);
     icebergChart.innerHTML = `<p style="color: red;">Error generating iceberg: ${error.message}</p>`;
-    showNotification('Error generating iceberg: ' + error.message);
+    alert('Error generating iceberg: ' + error.message);
     setProgress(0); 
   } finally {
     toggleButtonState(generateBtn, false, 'Generate');
@@ -124,7 +124,7 @@ export function loadChart(chart) {
   const saveToGalleryBtn = document.getElementById('saveToGalleryBtn');
   
   if (!chart || !chart.data || !Array.isArray(chart.data)) {
-    showNotification("Selected chart data is invalid or incomplete.");
+    alert("Selected chart data is invalid or incomplete.");
     console.error("Invalid chart data:", chart);
     return;
   }
@@ -159,5 +159,5 @@ export function loadChart(chart) {
   const chartContainer = document.getElementById('icebergChart') || document.body;
   chartContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-  showNotification(`Loaded iceberg: "${chart.topic || 'Untitled'}" from gallery.`);
+  alert(`Loaded iceberg: "${chart.topic || 'Untitled'}" from gallery.`);
 }

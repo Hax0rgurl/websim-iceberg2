@@ -1,8 +1,6 @@
 import { createZipPackage } from './modules/exporters/zipExporter.js';
 import { triggerDownload, sanitizeFilename } from './modules/utils/fileUtils.js';
 import { getLevelTitle as getIcebergLevelTitle } from './modules/utils/icebergUtils.js'; // Renamed to avoid conflict
-import { generateResearchText } from './modules/icebergGeneration.js'; // Import canonical research text generator
-import { showNotification } from './modules/ui.js'; // Import showNotification
 
 class IcebergCards {
     constructor(room, currentUser) {
@@ -44,6 +42,11 @@ class IcebergCards {
         }
     }
 
+    /**
+     * Loads iceberg entries from Websim's persistent record storage.
+     * This function acts as part of the "backend" logic for the gallery,
+     * retrieving data that was previously saved.
+     */
     async loadData() {
         if (!this.room) {
             console.error("Websim room not available for loading gallery data.");
@@ -51,6 +54,7 @@ class IcebergCards {
             return;
         }
         try {
+            // Fetching data from the 'iceberg_charts' collection, which serves as the backend data store.
             this.icebergEntries = await this.room.collection('iceberg_charts').getList();
             this.icebergEntries.sort((a, b) => new Date(b.created_at || b.timestamp || 0) - new Date(a.created_at || a.timestamp || 0));
             this.createCardsUI();
@@ -186,32 +190,40 @@ class IcebergCards {
 
     async downloadSelectedIceberg() {
         if (!this.selectedCardData) {
-            showNotification("No iceberg selected for download.");
+            alert("No iceberg selected for download.");
             return;
         }
-        const { topic, data, type, levels } = this.selectedCardData; // Added 'levels'
+        const { topic, data, type } = this.selectedCardData;
         if (!data || data.length === 0) {
-            showNotification("This iceberg has no data to download.");
+            alert("This iceberg has no data to download.");
             return;
         }
         
-        const researchContent = generateResearchText(data, type, topic);
+        // Generate research text for the zip package (simplified)
+        let researchContent = `Iceberg: ${topic}\nType: ${type}\n\n`;
+        data.forEach(level => {
+            researchContent += `\n=== Level ${level.depth} - ${getIcebergLevelTitle(level.depth, type)} ===\n`;
+            level.facts.forEach(fact => {
+                researchContent += `\n-- ${fact.name} --\nDescription: ${fact.description}\nSignificance: ${fact.significance}\n`;
+                if (fact.controversy) researchContent += `Controversy: ${fact.controversy}\n`;
+            });
+        });
 
         try {
             this.downloadMessageBtn.textContent = "Packaging...";
             this.downloadMessageBtn.disabled = true;
-            const actualLevels = levels || data.length; 
             const zipBlob = await createZipPackage(topic, data, type, researchContent, (progress) => console.log(`Zip progress: ${progress}%`));
             triggerDownload(zipBlob, `${sanitizeFilename(topic)}_iceberg_website.zip`);
         } catch (error) {
             console.error("Error creating ZIP for gallery item:", error);
-            showNotification("Failed to create download package.");
+            alert("Failed to create download package.");
         } finally {
             this.downloadMessageBtn.textContent = "Download ZIP";
             this.downloadMessageBtn.disabled = false;
         }
     }
     
+
     createMagicalEffect(element) {
         if (!document.body.contains(element)) return; // Element might be removed
         const rect = element.getBoundingClientRect();
