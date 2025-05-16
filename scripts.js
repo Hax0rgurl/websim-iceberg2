@@ -1,12 +1,13 @@
 // Main application logic
 import { setupUI, updatePlaceholder as updatePlaceholderUI, toggleButtonState, setProgress, resetProgress } from './modules/ui.js'; 
-import { generateIceberg } from './modules/icebergGeneration.js';
+import { generateIceberg, generateResearchText } from './modules/icebergGeneration.js';
 import { downloadAllResearch } from './modules/download.js';
 import { saveToGallery, openGallery, closeGallery } from './modules/gallery.js';
 import { getCurrentUser } from './modules/user.js';
 
 // Global state
 let icebergDataGlobal = []; 
+let researchTextGlobal = ''; 
 let currentUser = null;
 let quickMode = false;
 let room;
@@ -49,8 +50,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       console.log("WebsimSocket initialized successfully.");
       
       currentUser = await getCurrentUser(room);
-      if(saveToGalleryBtn) saveToGalleryBtn.disabled = false;
-      if(viewGalleryBtn) viewGalleryBtn.disabled = false;
+      if(saveToGalleryBtn) saveToGalleryBtn.disabled = false; 
+      if(viewGalleryBtn) viewGalleryBtn.disabled = false; 
 
     } else {
       console.warn("WebsimSocket not found. Gallery features might be limited.");
@@ -85,13 +86,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Event Listeners
   if (generateBtn) {
     generateBtn.addEventListener('click', () => {
-      generateIceberg(categoryInput.value.trim(), topicType.value, parseInt(levelCount.value), quickMode, room);
+      const topic = categoryInput.value.trim();
+      const type = topicType.value;
+      const levelsVal = parseInt(levelCount.value);
+      generateIceberg(topic, type, levelsVal, quickMode, room);
     });
   }
   
   if (downloadBtn) {
     downloadBtn.addEventListener('click', () => {
-      downloadAllResearch(categoryInput.value.trim(), window.icebergApp.icebergData, topicType.value);
+      downloadAllResearch(categoryInput.value.trim(), icebergDataGlobal, topicType.value);
     });
   }
   
@@ -100,7 +104,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (categoryInput) {
     categoryInput.addEventListener('keyup', (e) => {
       if (e.key === 'Enter') {
-         generateIceberg(categoryInput.value.trim(), topicType.value, parseInt(levelCount.value), quickMode, room);
+         const topic = categoryInput.value.trim();
+         const type = topicType.value;
+         const levelsVal = parseInt(levelCount.value);
+         generateIceberg(topic, type, levelsVal, quickMode, room);
       }
     });
   }
@@ -118,7 +125,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         alert("Gallery feature requires Websim connection.");
         return;
       }
-      saveToGallery(categoryInput.value.trim(), topicType.value, levelCount.value, window.icebergApp.icebergData, room, currentUser);
+      saveToGallery(categoryInput.value.trim(), topicType.value, levelCount.value, icebergDataGlobal, room, currentUser);
     });
   }
   
@@ -144,13 +151,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   
   window.icebergApp = {
     icebergData: icebergDataGlobal, 
+    researchText: researchTextGlobal, 
     currentUser,
     room,
     quickMode,
     icebergCardsInstance: icebergCardsInstanceGallery, 
-    setIcebergData(data) {
+    setIcebergData(data, researchTextContent) {
       icebergDataGlobal = data; 
+      researchTextGlobal = researchTextContent;
       window.icebergApp.icebergData = icebergDataGlobal; 
+      window.icebergApp.researchText = researchTextGlobal; 
+
       if (saveToGalleryBtn && room && data && data.length > 0) {
         saveToGalleryBtn.disabled = false;
       } else if (saveToGalleryBtn) {
@@ -162,6 +173,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.icebergApp.icebergCardsInstance = instance;
     },
     updatePlaceholder: updatePlaceholderUI, 
+    getResearchText: () => researchTextGlobal, 
   };
-  window.icebergApp.setIcebergData(icebergDataGlobal);
+  window.icebergApp.setIcebergData([], '');
 });

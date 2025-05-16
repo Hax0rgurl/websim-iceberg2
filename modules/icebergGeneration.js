@@ -21,7 +21,7 @@ export async function generateIceberg(topic, type, levels, quickMode, room) {
   toggleButtonState(generateBtn, true, 'Generating...');
   resetProgress();
   icebergChart.innerHTML = '<p>Generating iceberg structure...</p>';
-  researchTextEl.textContent = '';
+  researchTextEl.textContent = ''; // Clear previous research text from UI
   let generatedIcebergData = []; 
   if (saveToGalleryBtn) saveToGalleryBtn.disabled = true;
 
@@ -43,8 +43,10 @@ export async function generateIceberg(topic, type, levels, quickMode, room) {
       throw new Error("Received no data from AI. Please try again.");
     }
     
+    // Generate and store research text. This will also update the hidden <pre> tag.
+    // It's important that this uses the 'type' and 'topic' consistent with the generation.
     const currentResearchText = generateResearchText(generatedIcebergData, type, topic); 
-    researchTextEl.textContent = currentResearchText;
+    if (researchTextEl) researchTextEl.textContent = currentResearchText; // Update UI element if it exists
     console.log("Research text generated:", currentResearchText.substring(0,100) + "...");
 
 
@@ -52,6 +54,7 @@ export async function generateIceberg(topic, type, levels, quickMode, room) {
       icebergChart.innerHTML = '<p>Fetching images...</p>';
       await fetchAllImages(generatedIcebergData); 
     } else {
+      // Assign placeholder images for quick mode
       generatedIcebergData.forEach(level => {
         if (level.facts && Array.isArray(level.facts)) {
           level.facts.forEach(fact => {
@@ -59,12 +62,13 @@ export async function generateIceberg(topic, type, levels, quickMode, room) {
           });
         }
       });
-      setProgress(100); 
+      setProgress(100); // Quick mode skips image fetching, so jump to 100%
     }
 
     displayIceberg(generatedIcebergData, type);
     
-    window.icebergApp.setIcebergData(generatedIcebergData); 
+    // Update global app state with the new iceberg data AND the generated research text
+    window.icebergApp.setIcebergData(generatedIcebergData, currentResearchText); 
     
     if (room && generatedIcebergData.length > 0 && saveToGalleryBtn) {
       saveToGalleryBtn.disabled = false;
@@ -82,14 +86,35 @@ export async function generateIceberg(topic, type, levels, quickMode, room) {
 
 /**
  * Generates a detailed text representation of the iceberg data.
+ * @param {Array} levelsData - The array of iceberg levels.
+ * @param {string} type - The type of iceberg (e.g., 'custom', 'mystery').
+ * @param {string} topic - The topic of the iceberg.
+ * @returns {string} The generated research text.
  */
 export function generateResearchText(levelsData, type, topic) { 
-  const researchTextEl = document.getElementById('researchText');
+  const researchTextEl = document.getElementById('researchText'); // Still useful for quick UI update
   
+  // Ensure levelsData is an array before reducing
+  if (!Array.isArray(levelsData)) {
+    console.error("generateResearchText: levelsData is not an array.", levelsData);
+    return `Error: Invalid data provided for research text generation. Topic: ${topic}, Type: ${type}`;
+  }
+
   const researchContent = levelsData.reduce((acc, level) => {
+    // Ensure level is an object and has a depth property
+    if (typeof level !== 'object' || level === null || typeof level.depth !== 'number') {
+      console.warn("Skipping invalid level structure in generateResearchText:", level);
+      return acc;
+    }
     acc += `\n=== Level ${level.depth} - ${getIcebergLevelTitleForDisplay(level.depth, type)} ===\n\n`;
+    
     if (level.facts && Array.isArray(level.facts)) {
       level.facts.forEach(fact => {
+        // Ensure fact is an object
+        if (typeof fact !== 'object' || fact === null) {
+          console.warn("Skipping invalid fact structure in generateResearchText:", fact);
+          return;
+        }
         acc += `--- ${fact.name || 'Unnamed Fact'} ---\n`;
         acc += `Description: ${fact.description || 'N/A'}\n`;
         acc += `Significance: ${fact.significance || 'N/A'}\n`;
@@ -102,12 +127,14 @@ export function generateResearchText(levelsData, type, topic) {
        acc += `No facts available for this level.\n\n`;
     }
     return acc;
-  }, `COMPLETE RESEARCH: ${topic.toUpperCase()}\nGenerated: ${new Date().toLocaleString()}\nType: ${type}\nLevels: ${levelsData.length}\n`);
+  }, `COMPLETE RESEARCH: ${topic ? topic.toUpperCase() : 'UNTITLED'}\nGenerated: ${new Date().toLocaleString()}\nType: ${type || 'custom'}\nLevels: ${levelsData.length}\n`);
 
+  // Update the hidden pre tag if it exists, for potential direct use or debugging
   if (researchTextEl) {
     researchTextEl.textContent = researchContent;
   } else {
-    console.warn("researchTextEl not found. Research text won't be displayed/downloaded correctly.");
+    // This is not critical if the function returns the content, but good to know.
+    console.warn("Research <pre> element not found. UI won't show raw text, but download should use returned content.");
   }
   return researchContent; 
 }
@@ -120,7 +147,7 @@ export function loadChart(chart) {
   const topicType = document.getElementById('topicType');
   const levelCountInput = document.getElementById('levelCount'); 
   const icebergChart = document.getElementById('icebergChart');
-  const researchTextEl = document.getElementById('researchText');
+  const researchTextEl = document.getElementById('researchText'); // UI element
   const saveToGalleryBtn = document.getElementById('saveToGalleryBtn');
   
   if (!chart || !chart.data || !Array.isArray(chart.data)) {
@@ -129,33 +156,39 @@ export function loadChart(chart) {
     return;
   }
 
+  // Close gallery modal and message if open
   const galleryModal = document.getElementById('galleryModal');
   if (galleryModal) galleryModal.style.display = 'none';
-  if (window.IcebergCards && window.icebergApp && window.icebergApp.icebergCardsInstance) {
+  if (window.icebergApp && window.icebergApp.icebergCardsInstance && typeof window.icebergApp.icebergCardsInstance.hideMessage === 'function') {
       window.icebergApp.icebergCardsInstance.hideMessage(); 
   }
 
+  // Populate main page controls
   if (categoryInput) categoryInput.value = chart.topic || '';
   if (topicType) topicType.value = chart.type || 'custom';
   if (levelCountInput) levelCountInput.value = chart.levels || chart.data.length || 5;
   
-  if (topicType && typeof window.icebergApp.updatePlaceholder === 'function') {
+  // Update placeholder if function exists
+  if (topicType && window.icebergApp && typeof window.icebergApp.updatePlaceholder === 'function') {
     window.icebergApp.updatePlaceholder(topicType);
   }
 
-  window.icebergApp.setIcebergData(chart.data);
-
+  // Display iceberg and generate research text
   icebergChart.innerHTML = '<p>Loading chart...</p>';
-  researchTextEl.textContent = '';
-
   displayIceberg(chart.data, chart.type || 'custom');
+  
   const newResearchText = generateResearchText(chart.data, chart.type || 'custom', chart.topic || '');
-  researchTextEl.textContent = newResearchText;
+  if (researchTextEl) researchTextEl.textContent = newResearchText; // Update UI
 
+  // Update global app state with loaded data AND its research text
+  window.icebergApp.setIcebergData(chart.data, newResearchText);
+
+  // Enable/disable save button
   if (saveToGalleryBtn) {
       saveToGalleryBtn.disabled = !(window.icebergApp.room && chart.data && chart.data.length > 0);
   }
 
+  // Scroll to the chart
   const chartContainer = document.getElementById('icebergChart') || document.body;
   chartContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
 

@@ -1,17 +1,17 @@
 import { toggleButtonState, setProgress, resetProgress } from '../ui.js';
 import { createZipPackage } from '../exporters/zipExporter.js';
 import { sanitizeFilename, triggerDownload } from '../utils/fileUtils.js';
+import { generateResearchText } from '../icebergGeneration.js';
 
 /**
  * Creates a zip file containing the iceberg website and research text.
  */
-export async function downloadAllResearch(category, icebergData, topicType) {
-  if (!category || !icebergData || icebergData.length === 0) {
+export async function downloadAllResearch(category, icebergDataOriginal, topicType) {
+  if (!category || !icebergDataOriginal || icebergDataOriginal.length === 0) {
     alert('Please generate an iceberg chart first!');
     return;
   }
 
-  // Check if JSZip is loaded
   if (typeof JSZip === 'undefined') {
     alert('Error: JSZip library is not loaded. Cannot create download package.');
     console.error("JSZip is required for downloading.");
@@ -19,23 +19,26 @@ export async function downloadAllResearch(category, icebergData, topicType) {
   }
 
   const downloadBtn = document.getElementById('downloadBtn');
-  const researchTextEl = document.getElementById('researchText');
   
   toggleButtonState(downloadBtn, true, 'Packaging...');
   resetProgress();
 
   try {
-    // Get research content
-    let researchContent = researchTextEl.textContent || 'Error generating research text.';
-    if (!researchTextEl || !researchTextEl.textContent) {
-      import('../icebergGeneration.js').then(module => {
-        module.generateResearchText(icebergData, topicType, category);
-      });
-      researchContent = 'Research content was not available at download time.';
+    // Perform a deep copy to ensure clean data for zipping
+    const icebergDataForZip = JSON.parse(JSON.stringify(icebergDataOriginal));
+
+    // Reliably generate research content using the current (copied) data
+    // The generateResearchText function in icebergGeneration.js now correctly uses type and topic
+    const researchContent = generateResearchText(icebergDataForZip, topicType, category);
+    
+    if (!researchContent) {
+        console.warn("Research content generation returned empty. Proceeding with placeholder.");
+        // researchContent = `Research for ${category} could not be generated at this time.`;
+        // Decided against placeholder, as generateResearchText should be robust. If it's empty, it's an issue there.
     }
 
-    // Create the zip package
-    const zipBlob = await createZipPackage(category, icebergData, topicType, researchContent, setProgress);
+    // Create the zip package using the deep-copied data and fresh research content
+    const zipBlob = await createZipPackage(category, icebergDataForZip, topicType, researchContent, setProgress);
 
     // Trigger the download
     triggerDownload(zipBlob, `${sanitizeFilename(category)}_iceberg_website.zip`);
@@ -46,9 +49,10 @@ export async function downloadAllResearch(category, icebergData, topicType) {
     setProgress(0);
   } finally {
     toggleButtonState(downloadBtn, false, 'Download All');
-    if (!downloadBtn.classList.contains('generating')) {
-      setProgress(100);
-      setTimeout(resetProgress, 2000);
+    // Ensure progress bar completes visually even if reset quickly
+    if (!downloadBtn.classList.contains('generating')) { // Check if it's not immediately starting another generation
+      setProgress(100); 
+      setTimeout(resetProgress, 1500); // Give a bit more time for user to see completion
     }
   }
 }
