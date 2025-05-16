@@ -22,7 +22,7 @@ class IcebergCards {
         this.particleColors = ["#9969ff", "#ff69a1", "#69b4ff", "#ff9f69"];
         this.selectedCardData = null;
         this.isRevealed = false;
-        this.unsubscribeGallery = null; // To store the unsubscribe function
+        this.unsubscribeGallery = null; 
 
         this.init();
     }
@@ -41,43 +41,53 @@ class IcebergCards {
         } else {
             console.warn("Canvas for particle effects not found or context could not be created.");
         }
-        // `loadData` will be called by `openGallery` to initiate data loading/subscription
     }
 
     /**
      * Loads iceberg entries from Websim's persistent record storage using subscription.
+     * Relies on the subscription callback to populate data and update UI.
      */
     async loadData() {
         if (!this.room) {
             console.error("Websim room not available for loading gallery data.");
-            if (this.cardsContainer) this.cardsContainer.innerHTML = "<p>Error: Connection not available for gallery.</p>";
+            if (this.cardsContainer) this.cardsContainer.innerHTML = "<p style='color: #ff6b6b; text-align: center; width: 100%;'>Error: Connection not available for gallery.</p>";
             return;
         }
 
-        // If not already subscribed, set up the subscription.
-        if (!this.unsubscribeGallery) {
-            try {
-                if (this.cardsContainer) this.cardsContainer.innerHTML = "<p style='color: white; text-align: center; width: 100%;'>Loading gallery items...</p>";
-
-                this.unsubscribeGallery = this.room.collection('iceberg_charts').subscribe(entries => {
-                    console.log(`Gallery subscription update: Received ${entries.length} iceberg entries.`);
-                    // Sort by created_at (descending, newest first)
-                    this.icebergEntries = entries.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-                    this.createCardsUI();
-                });
-                // The subscription triggers immediately with the current list.
-            } catch (error) {
-                console.error("Error setting up gallery data subscription:", error);
-                if (this.cardsContainer) this.cardsContainer.innerHTML = "<p style='color: red; text-align: center; width: 100%;'>Error loading gallery items. Check console.</p>";
+        // If there's an existing unsubscribe function, it means we are already subscribed from a previous call
+        // within this instance's lifetime without being closed/cleaned up. Clean it up.
+        if (this.unsubscribeGallery) {
+            console.warn("loadData called while a subscription was already active for this instance. Cleaning up old subscription first.");
+            this.unsubscribeGallery();
+            this.unsubscribeGallery = null;
+        }
+        
+        // Always establish a new subscription when loadData is called.
+        // (closeGallery should have handled unsubscribing for a closed modal).
+        try {
+            if (this.cardsContainer) {
+                 this.cardsContainer.innerHTML = "<p class='no-items-message' style='color: white; text-align: center; width: 100%;'>Loading gallery items...</p>";
             }
-        } else {
-            // Optional: If already subscribed, you might want to force a refresh if needed,
-            // but typically the subscription handles updates.
-            console.log("Gallery data subscription is already active.");
-            // Forcing a re-render with the current locally cached list, just in case.
-            const currentEntries = this.room.collection('iceberg_charts').getList();
-            this.icebergEntries = currentEntries.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-            this.createCardsUI();
+
+            this.unsubscribeGallery = this.room.collection('iceberg_charts').subscribe(entries => {
+                // Check if the gallery (specifically cardsContainer) is still part of the visible DOM.
+                // offsetParent will be null if the element or its parents are display:none.
+                if (!this.cardsContainer || this.cardsContainer.offsetParent === null) {
+                    console.log("Gallery cards container is not visible, deferring UI update from subscription.");
+                    // Store data so it's fresh if gallery becomes visible later, but don't render.
+                    this.icebergEntries = entries.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                    return;
+                }
+
+                console.log(`Gallery subscription update: Received ${entries.length} iceberg entries.`);
+                this.icebergEntries = entries.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                this.createCardsUI(); // Update UI with new/current entries
+            });
+            // The subscription fires immediately with the current list, so no need for a separate getList().
+
+        } catch (error) {
+            console.error("Error setting up gallery data subscription:", error);
+            if (this.cardsContainer) this.cardsContainer.innerHTML = "<p style='color: #ff6b6b; text-align: center; width: 100%;'>Error loading gallery items. Check console.</p>";
         }
     }
     
@@ -95,10 +105,11 @@ class IcebergCards {
 
     createCardsUI() {
         if (!this.cardsContainer) {
-            console.error("Cards container not found.");
+            console.error("Cards container not found in createCardsUI.");
             return;
         }
-        this.cardsContainer.innerHTML = "";
+        this.cardsContainer.innerHTML = ""; // Clear previous cards
+        
         if (this.icebergEntries.length === 0) {
             this.cardsContainer.innerHTML = "<p class='no-items-message' style='color: white; text-align: center; width: 100%;'>The gallery is empty. Create and save an iceberg to be the first!</p>";
             return;
@@ -115,7 +126,7 @@ class IcebergCards {
                 level1Summary = `Level 1: ${level1Facts.map(f => f.name).slice(0, 2).join(', ')}${level1Facts.length > 2 ? '...' : ''}`;
             }
             
-            const shortDesc = entry.description || `${entry.levels || '?'} levels about ${entry.topic || 'an interesting topic'}.`;
+            const shortDesc = entry.description || `${entry.levels || (entry.data ? entry.data.length : '?')} levels about ${entry.topic || 'an interesting topic'}.`;
 
             cardElement.innerHTML = `
                 <div class="card-face card-back">
@@ -133,17 +144,17 @@ class IcebergCards {
 
             cardElement.addEventListener("click", (e) => {
                 if (e.target.classList.contains('download-card-btn')) {
-                    e.stopPropagation(); // Prevent card flip if button is clicked
-                    this.selectedCardData = entry; // Set for download
+                    e.stopPropagation(); 
+                    this.selectedCardData = entry; 
                     this.revealMessage(entry);
                 } else {
                     this.selectCard(cardElement, entry);
                 }
             });
             
-            const randomRotation = Math.random() * 4 - 2; // Reduced rotation
+            const randomRotation = Math.random() * 4 - 2; 
 			cardElement.style.transform = `rotateZ(${randomRotation}deg)`;
-			cardElement.style.animationDelay = `${index * 0.05}s`; // Faster stagger
+			cardElement.style.animationDelay = `${index * 0.05}s`; 
 
             this.cardsContainer.appendChild(cardElement);
         });
@@ -211,6 +222,7 @@ class IcebergCards {
     hideMessage() {
         this.messageContainer.classList.remove("visible");
         this.isRevealed = false;
+        // Do not nullify selectedCardData here if download relies on it after message is hidden
     }
 
     async downloadSelectedIceberg() {
@@ -218,6 +230,7 @@ class IcebergCards {
             alert("No iceberg selected for download.");
             return;
         }
+        // Ensure we use the full entry data, whether it's from this.selectedCardData.data or just this.selectedCardData
         const entryData = this.selectedCardData.data || this.selectedCardData; 
         const { topic, data, type } = entryData;
 
@@ -240,7 +253,11 @@ class IcebergCards {
         try {
             this.downloadMessageBtn.textContent = "Packaging...";
             this.downloadMessageBtn.disabled = true;
-            const zipBlob = await createZipPackage(topic, data, type, researchContent, (progress) => { /* console.log(`Zip progress: ${progress}%`) */ });
+            
+            // Create a deep copy of data for zipping to avoid issues if image URLs are modified directly on original data
+            const dataForZip = JSON.parse(JSON.stringify(data));
+
+            const zipBlob = await createZipPackage(topic, dataForZip, type, researchContent, (progress) => { /* console.log(`Zip progress: ${progress}%`) */ });
             triggerDownload(zipBlob, `${sanitizeFilename(topic || 'iceberg')}_website.zip`);
         } catch (error) {
             console.error("Error creating ZIP for gallery item:", error);
@@ -282,22 +299,35 @@ class IcebergCards {
 
     setupCanvas() {
         if (!this.canvas) return;
-        this.canvas.width = this.canvas.offsetWidth; 
-        this.canvas.height = this.canvas.offsetHeight; 
-
-        window.addEventListener("resize", () => {
-            if (this.canvas && this.canvas.offsetParent !== null) { 
+        
+        // Debounce resize function
+        let resizeTimeout;
+        const handleResize = () => {
+            if (this.canvas && this.canvas.offsetParent !== null) { // Check if canvas is visible
                  this.canvas.width = this.canvas.offsetWidth;
                  this.canvas.height = this.canvas.offsetHeight;
             }
+        };
+
+        window.addEventListener("resize", () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(handleResize, 100); // Adjust debounce delay as needed
         });
+        
+        // Initial size set
+        if (this.canvas.offsetParent !== null) { // Only size if visible
+            this.canvas.width = this.canvas.offsetWidth; 
+            this.canvas.height = this.canvas.offsetHeight; 
+        }
+
+
         for (let i = 0; i < 30; i++) { 
-            this.createParticle(Math.random() * this.canvas.width, Math.random() * this.canvas.height);
+            this.createParticle(Math.random() * (this.canvas.width || window.innerWidth), Math.random() * (this.canvas.height || window.innerHeight));
         }
     }
 
     createParticle(x, y, isBurst = false) {
-        if(!this.canvas) return; // Ensure canvas exists
+        if(!this.canvas) return; 
         const color = this.particleColors[Math.floor(Math.random() * this.particleColors.length)];
         const particle = {
             x, y,
@@ -329,10 +359,9 @@ class IcebergCards {
             this.ctx.beginPath();
             this.ctx.arc(p.x, p.y, p.size * opacity, 0, Math.PI * 2); 
             
-            // Ensure alpha value is valid hex
             let alphaHex = Math.floor(opacity * 255).toString(16);
             if (alphaHex.length < 2) alphaHex = "0" + alphaHex;
-            if (alphaHex.length > 2) alphaHex = alphaHex.substring(0,2); // Should not happen with floor
+            alphaHex = alphaHex.substring(0,2); 
 
             this.ctx.fillStyle = `${p.color}${alphaHex}`; 
             this.ctx.fill();
