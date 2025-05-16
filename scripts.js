@@ -11,7 +11,7 @@ let researchTextGlobal = ''; // Holds the complete research text for the current
 let currentUser = null; // Holds information about the current user.
 let quickMode = false; // Flag for quick generation mode (skips image fetching).
 let room; // WebsimSocket room instance for real-time features.
-let icebergCardsInstanceGallery = null; // Instance of the IcebergCards class for the gallery.
+// let icebergCardsInstanceGallery = null; // Instance managed by window.icebergApp.icebergCardsInstance
 
 // Initialize the application once the DOM is fully loaded.
 document.addEventListener('DOMContentLoaded', async () => {
@@ -28,15 +28,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   const quickModeCheckbox = document.getElementById('quickModeCheckbox');
 
   // Initialize jQuery behavior for the progress bar animation if jQuery is loaded.
-  // This is a visual flair and not critical to core functionality.
   if (typeof $ !== 'undefined' && generateBtn) { 
     $(generateBtn).click(function() { 
       const progressBarShrinker = $('#progressBar.shrinker');
       if(progressBarShrinker.length) {
-        progressBarShrinker.removeClass('timelapse'); // Reset animation.
-        void progressBarShrinker[0].offsetWidth; // Force reflow to restart animation.
+        progressBarShrinker.removeClass('timelapse');
+        void progressBarShrinker[0].offsetWidth; 
         setTimeout(function() {
-          progressBarShrinker.addClass('timelapse'); // Re-apply animation class.
+          progressBarShrinker.addClass('timelapse'); 
         }, 50); 
       }
     });
@@ -47,18 +46,38 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (typeof WebsimSocket !== 'undefined') {
       console.log("Initializing WebsimSocket...");
       room = new WebsimSocket();
-      await room.initialize(); // Establish connection with Websim room.
+      await room.initialize(); 
       console.log("WebsimSocket initialized successfully.");
       
-      currentUser = await getCurrentUser(room); // Fetch current user details.
-      // Enable gallery buttons if Websim is connected.
-      if(saveToGalleryBtn) saveToGalleryBtn.disabled = false; 
-      if(viewGalleryBtn) viewGalleryBtn.disabled = false; 
+      currentUser = await getCurrentUser(room); 
+      if (!currentUser || !currentUser.username || currentUser.username.startsWith('anonymous_')) {
+          showNotification("User not fully identified. Gallery features might be limited.", "warn");
+          // Disable buttons if user is not properly identified, but allow viewing if room exists
+          if(saveToGalleryBtn) {
+              saveToGalleryBtn.disabled = true;
+              saveToGalleryBtn.title = "Saving to gallery requires a fully identified user.";
+          }
+          if(viewGalleryBtn && !room) viewGalleryBtn.disabled = true; // Only disable view if room also failed
+
+      } else {
+        if(saveToGalleryBtn) saveToGalleryBtn.disabled = false; // Initially enable if room and user are good
+        if(viewGalleryBtn) viewGalleryBtn.disabled = false; 
+      }
+      
+      // If icebergDataGlobal is already populated (e.g. from a previous generation before a page refresh if state was saved)
+      // and user/room are now valid, re-evaluate saveToGalleryBtn state.
+      if (saveToGalleryBtn && room && currentUser && currentUser.username && !currentUser.username.startsWith('anonymous_') && icebergDataGlobal && icebergDataGlobal.length > 0) {
+          saveToGalleryBtn.disabled = false;
+      } else if (saveToGalleryBtn) {
+          // If user is not valid, or no data, keep it disabled or disable it.
+          saveToGalleryBtn.disabled = true;
+      }
+
 
     } else {
-      // Handle case where WebsimSocket is not available (e.g., local development without Websim).
       console.warn("WebsimSocket not found. Gallery features might be limited or disabled.");
-      currentUser = { username: "local_user", id: "local_" + Date.now() }; // Fallback user.
+      showNotification("Websim features are unavailable. Gallery is disabled.", "error");
+      currentUser = { username: "local_user", id: "local_" + Date.now() }; 
       if(saveToGalleryBtn) {
         saveToGalleryBtn.disabled = true;
         saveToGalleryBtn.title = "Gallery requires Websim connection.";
@@ -69,58 +88,53 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     }
   } catch (error) {
-    // Handle errors during WebsimSocket initialization.
     console.error("Error initializing WebsimSocket:", error);
-    currentUser = { username: "error_user", id: "error_" + Date.now() }; // Fallback user on error.
+    currentUser = { username: "error_user", id: "error_" + Date.now() }; 
     if(saveToGalleryBtn) saveToGalleryBtn.disabled = true;
     if(viewGalleryBtn) viewGalleryBtn.disabled = true;
-    showNotification("Error connecting to Websim. Gallery features may not work.");
+    showNotification("Error connecting to Websim. Gallery features disabled.", "error");
   }
 
   // Initial UI setup.
-  setupUI(); // Sets up initial UI elements, like loading last topic.
-  if (topicType) updatePlaceholderUI(topicType); // Update input placeholder based on default topic type.
+  setupUI(); 
+  if (topicType) updatePlaceholderUI(topicType); 
   
-  // Restore last used topic from localStorage.
   const lastTopic = localStorage.getItem('lastTopic');
   if (lastTopic && categoryInput) {
     categoryInput.value = lastTopic;
   }
-  // Set initial quick mode state from checkbox.
   if (quickModeCheckbox) {
     quickMode = quickModeCheckbox.checked; 
   }
 
   // --- Event Listeners ---
 
-  // Generate Iceberg Button
   if (generateBtn) {
     generateBtn.addEventListener('click', () => {
       const topic = categoryInput.value.trim();
       const type = topicType.value;
       const levelsVal = parseInt(levelCount.value);
-      // Core function to generate the iceberg.
       generateIceberg(topic, type, levelsVal, quickMode, room);
     });
   }
   
-  // Download All Button
   if (downloadBtn) {
     downloadBtn.addEventListener('click', () => {
-      // Downloads the current iceberg data as a zip package.
+      if (!icebergDataGlobal || icebergDataGlobal.length === 0) {
+        showNotification("Please generate an iceberg first to download it.", "warn");
+        return;
+      }
       downloadAllResearch(categoryInput.value.trim(), icebergDataGlobal, topicType.value);
     });
   }
   
-  // Topic Type Selector Change
   if (topicType) {
     topicType.addEventListener('change', () => updatePlaceholderUI(topicType));
   }
   
-  // Category Input Enter Key
   if (categoryInput) {
     categoryInput.addEventListener('keyup', (e) => {
-      if (e.key === 'Enter') { // Allow generation by pressing Enter.
+      if (e.key === 'Enter') { 
          const topic = categoryInput.value.trim();
          const type = topicType.value;
          const levelsVal = parseInt(levelCount.value);
@@ -129,97 +143,92 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
   
-  // Quick Mode Checkbox Change
   if (quickModeCheckbox) {
     quickModeCheckbox.addEventListener('change', (e) => {
       quickMode = e.target.checked;
-      window.icebergApp.quickMode = quickMode; // Update global state.
-      showNotification(`Quick Mode ${quickMode ? 'Enabled' : 'Disabled'}.`);
+      window.icebergApp.quickMode = quickMode; 
+      showNotification(`Quick Mode ${quickMode ? 'Enabled' : 'Disabled'}. ${quickMode ? 'Images will be placeholders.' : 'Full images will be generated.'}`, "info");
     });
   }
 
-  // Save to Gallery Button
   if (saveToGalleryBtn) {
     saveToGalleryBtn.addEventListener('click', () => {
       if (!room) {
-        alert("Gallery feature requires Websim connection.");
+        showNotification("Gallery feature requires Websim connection.", "error");
         return;
       }
-      // Saves the current iceberg to the Websim persistent storage.
+       if (!currentUser || !currentUser.username || currentUser.username.startsWith('anonymous_')) {
+        showNotification('Cannot save to gallery: A valid user session is required.', 'error');
+        return;
+      }
+      if (!icebergDataGlobal || icebergDataGlobal.length === 0) {
+        showNotification('Please generate an iceberg chart first before saving!', 'error');
+        return;
+      }
       saveToGallery(categoryInput.value.trim(), topicType.value, levelCount.value, icebergDataGlobal, room, currentUser);
     });
   }
   
-  // View Gallery Button
   if (viewGalleryBtn) {
     viewGalleryBtn.addEventListener('click', () => {
       if (!room) {
-        alert("Gallery feature requires Websim connection.");
+        showNotification("Gallery feature requires Websim connection.", "error");
         return;
       }
-      // Opens the gallery modal.
-      openGallery(room, currentUser); // Removed instance passing, gallery manages its own instance.
+       if (!currentUser) { // currentUser might be null if websim init failed partially
+        showNotification("Cannot view gallery: User information is unavailable.", "error");
+        return;
+      }
+      openGallery(room, currentUser); 
     });
   }
   
-  // Gallery Modal Close Button
   if (closeButton) {
-    closeButton.addEventListener('click', () => closeGallery()); // Removed instance passing.
+    closeButton.addEventListener('click', () => closeGallery()); 
   }
   
-  // Close gallery modal if clicked outside of its content.
   if (galleryModal) {
     window.addEventListener('click', (e) => {
       if (e.target === galleryModal) {
-        closeGallery(); // Removed instance passing.
+        closeGallery(); 
       }
     });
   }
   
   // --- Global Application Object ---
-  // `window.icebergApp` provides a central place to access and manage application state and functions.
-  // This is useful for inter-module communication and debugging.
   window.icebergApp = {
-    icebergData: icebergDataGlobal, // Current iceberg data.
-    researchText: researchTextGlobal, // Current research text.
-    currentUser, // Current user info.
-    room, // Websim room instance.
-    quickMode, // Current state of quick mode.
-    icebergCardsInstance: null, // Will be set by gallery.js when IcebergCards is instantiated.
+    icebergData: icebergDataGlobal, 
+    researchText: researchTextGlobal, 
+    currentUser, 
+    room, 
+    quickMode, 
+    icebergCardsInstance: null, 
     
-    /**
-     * Updates the global iceberg data and research text.
-     * Also enables/disables the "Save to Gallery" button based on data availability and Websim connection.
-     * @param {Array} data - The new iceberg data.
-     * @param {string} researchTextContent - The new research text.
-     */
     setIcebergData(data, researchTextContent) {
       icebergDataGlobal = data; 
       researchTextGlobal = researchTextContent;
-      window.icebergApp.icebergData = icebergDataGlobal; // Ensure global object reflects the change.
+      window.icebergApp.icebergData = icebergDataGlobal; 
       window.icebergApp.researchText = researchTextGlobal;
 
-      // Manage "Save to Gallery" button state.
-      if (saveToGalleryBtn && room && data && data.length > 0) {
+      if (saveToGalleryBtn && room && currentUser && currentUser.username && !currentUser.username.startsWith('anonymous_') && data && data.length > 0) {
         saveToGalleryBtn.disabled = false;
       } else if (saveToGalleryBtn) {
         saveToGalleryBtn.disabled = true;
+         if (!room || !currentUser || !currentUser.username || currentUser.username.startsWith('anonymous_')) {
+            saveToGalleryBtn.title = "Saving requires a valid user and Websim connection.";
+        } else if (!data || data.length === 0) {
+            saveToGalleryBtn.title = "Generate an iceberg to enable saving.";
+        }
       }
     },
     
-    /**
-     * Stores the instance of the IcebergCards class used by the gallery.
-     * @param {Object} instance - The IcebergCards instance.
-     */
     setGalleryInstance(instance) { 
         window.icebergApp.icebergCardsInstance = instance;
     },
     
-    // Expose UI utility functions globally if needed by other non-module scripts (though ideally everything is a module).
     updatePlaceholder: updatePlaceholderUI, 
-    getResearchText: () => researchTextGlobal, // Getter for the current research text.
-    showNotification: showNotification, // Expose notification function.
+    getResearchText: () => researchTextGlobal, 
+    showNotification: showNotification, 
   };
-  // Initialize global data with empty values.
-  window.icebergApp.setIcebergData([], '');
+  window.icebergApp.setIcebergData([], ''); // Initialize with empty data, disables save button initially
 });

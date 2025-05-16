@@ -1,71 +1,114 @@
-import { toggleButtonState } from './ui.js';
+import { toggleButtonState, showNotification } from './ui.js';
+import { getCurrentUser } from './user.js';
 
 /**
  * Saves the current iceberg data to the Websim collection.
  */
-export async function saveToGallery(topic, type, levels, icebergData, room, currentUser) {
+export async function saveToGallery(topic, type, levelsInput, icebergData, room, currentUser) {
+  const saveToGalleryBtn = document.getElementById('saveToGalleryBtn');
+
   if (!room) {
-    alert("Gallery feature requires Websim connection.");
+    showNotification("Gallery feature requires Websim connection. Please ensure you are connected.", "error");
     return;
   }
   if (!icebergData || icebergData.length === 0) {
-    alert('Please generate an iceberg chart first!');
+    showNotification('Please generate an iceberg chart first before saving!', 'error');
     return;
   }
-  if (!currentUser) {
-    alert('Cannot save to gallery: User information not available.');
+  if (!currentUser || !currentUser.username || currentUser.username === 'anonymous' || currentUser.username.startsWith('anonymous_')) {
+    showNotification('Cannot save to gallery: Valid user information is required. Please ensure you are logged in.', 'error');
     return;
   }
 
-  const saveToGalleryBtn = document.getElementById('saveToGalleryBtn');
   toggleButtonState(saveToGalleryBtn, true, 'Saving...');
+  showNotification("Attempting to save your iceberg to the gallery...", "info");
 
   try {
-    console.log("Saving to gallery with data:", {
+    console.log("Saving to gallery with initial data:", {
       topic, 
       type, 
-      levels,
-      icebergLevels: icebergData.length,
-      user: currentUser.username // This is for logging; Websim handles actual username in record
+      levelsInput, 
+      icebergDataLength: icebergData.length,
+      user: currentUser.username 
     });
 
-    let previewImage = 'https://via.placeholder.com/300?text=Iceberg';
-    const firstFactWithImage = icebergData.flatMap(l => l.facts || []).find(f => f.imageURL && !f.imageURL.includes('placeholder.com'));
-    if (firstFactWithImage) {
-      previewImage = firstFactWithImage.imageURL;
-    }
-
-    // Create a deep copy to avoid modifying the original data or carrying proxies
-    const cleanIcebergData = JSON.parse(JSON.stringify(icebergData));
-    const factCount = icebergData.reduce((count, level) => count + (level.facts?.length || 0), 0);
+    let previewImage = 'https://via.placeholder.com/300x150?text=Iceberg+Preview'; 
+    const firstFactWithRealImage = icebergData
+      .flatMap(l => l.facts || [])
+      .find(f => f.imageURL && !f.imageURL.includes('via.placeholder.com') && !f.imageURL.includes('image.pollinations.ai')); 
     
+    if (firstFactWithRealImage) {
+      previewImage = firstFactWithRealImage.imageURL;
+    } else {
+       const firstFactAnyImage = icebergData
+        .flatMap(l => l.facts || [])
+        .find(f => f.imageURL && !f.imageURL.includes('via.placeholder.com'));
+        if (firstFactAnyImage) {
+            previewImage = firstFactAnyImage.imageURL;
+        }
+    }
+    console.log("Using preview image:", previewImage);
+
+
+    let cleanIcebergData;
+    try {
+        cleanIcebergData = JSON.parse(JSON.stringify(icebergData));
+    } catch (e) {
+        console.error("Error deep-copying icebergData:", e);
+        showNotification("Failed to prepare iceberg data for saving. It might contain invalid content.", "error");
+        toggleButtonState(saveToGalleryBtn, false, 'Save to Gallery');
+        return;
+    }
+    
+    const factCount = cleanIcebergData.reduce((count, level) => count + (level.facts?.length || 0), 0);
+    const numericLevels = parseInt(levelsInput) || (cleanIcebergData ? cleanIcebergData.length : 0);
+
     const galleryItem = {
       topic: topic || 'Untitled Iceberg',
-      type: type, // iceberg type
-      levels: parseInt(levels) || icebergData.length,
-      data: cleanIcebergData, // The iceberg data itself
-      // timestamp: new Date().toISOString(), // Websim handles created_at
-      // username: currentUser.username, // Websim handles username
-      // clientId: currentUser.id, // Not a standard field for records; username is key
+      type: type,
+      levels: numericLevels,
+      data: cleanIcebergData, 
       previewImage: previewImage,
-      likes: 0, 
-      liked_by: [], 
+      likes: 0,
+      liked_by: {}, 
       factCount: factCount,
-      description: `${icebergData.length} levels with ${factCount} facts about ${topic || 'an interesting topic'}.`
+      description: `${numericLevels} levels with ${factCount} facts about "${topic || 'an interesting topic'}".`
     };
 
+    console.log("Gallery item to be saved (first 500 chars of data):", {
+        ...galleryItem,
+        data: JSON.stringify(galleryItem.data).substring(0,500) + "..."
+    });
+    console.log(`Total size of galleryItem.data (stringified): ${JSON.stringify(galleryItem.data).length} characters`);
+
+
     const savedItem = await room.collection('iceberg_charts').create(galleryItem);
-    console.log("Successfully saved iceberg chart to gallery:", savedItem);
-
-    // The gallery will update automatically via its subscription if it's open.
-    // No need to call loadData() explicitly here.
-
-    alert('Your iceberg chart has been saved to the gallery!');
+    
+    if (savedItem && savedItem.id) {
+        console.log("Successfully saved iceberg chart to gallery:", savedItem);
+        showNotification('Your iceberg chart has been saved to the gallery!', 'success');
+    } else {
+        console.error("Save to gallery: 'create' call returned an unexpected response:", savedItem);
+        showNotification("Failed to save to gallery. The server returned an unexpected response.", "error");
+    }
 
   } catch (error) {
     console.error('Error saving to gallery:', error);
+    if (error.response && error.response.data) { 
+        console.error('Websim error response:', error.response.data);
+    }
     if (error.stack) console.error(error.stack);
-    alert('Error saving to gallery: ' + (error.message || 'Unknown error. Data may be too large or connection issues.'));
+    
+    let errorMessage = 'Error saving to gallery. ';
+    if (error.message) {
+        errorMessage += error.message;
+        if (error.message.toLowerCase().includes("size") || error.message.toLowerCase().includes("too large")) {
+            errorMessage += " The iceberg data might be too large to save.";
+        }
+    } else {
+        errorMessage += 'An unknown error occurred. Please check the console for details.';
+    }
+    showNotification(errorMessage, 'error');
   } finally {
     toggleButtonState(saveToGalleryBtn, false, 'Save to Gallery');
   }
@@ -76,49 +119,67 @@ export async function saveToGallery(topic, type, levels, icebergData, room, curr
  */
 export async function openGallery(room, currentUser) {
   if (!room) {
-    alert("Gallery feature requires Websim connection.");
+    showNotification("Gallery feature requires Websim connection.", "error");
     return;
   }
   
   const galleryModal = document.getElementById('galleryModal');
-  const galleryContainerNew = document.getElementById('galleryContainer');
-  const galleryContentOld = document.getElementById('galleryContent');
+  const galleryContainerNew = document.getElementById('galleryContainer'); 
+  const galleryContentOld = document.getElementById('galleryContent'); 
 
-  if (!galleryModal) return;
+  if (!galleryModal) {
+      console.error("Gallery modal element not found.");
+      showNotification("Cannot open gallery: Modal UI is missing.", "error");
+      return;
+  }
   galleryModal.style.display = 'block';
   
-  if (galleryContainerNew) galleryContainerNew.style.display = 'block';
+  if (galleryContainerNew) galleryContainerNew.style.display = 'block'; 
   if (galleryContentOld) galleryContentOld.style.display = 'none';
 
   let currentInstance = window.icebergApp ? window.icebergApp.icebergCardsInstance : null;
 
   if (!currentInstance) {
     if (window.IcebergCards) {
-      // Pass the room from window.icebergApp.room if available, or the direct room parameter.
       const activeRoom = window.icebergApp && window.icebergApp.room ? window.icebergApp.room : room;
-      currentInstance = new window.IcebergCards(activeRoom, currentUser);
+      const activeUser = window.icebergApp && window.icebergApp.currentUser ? window.icebergApp.currentUser : currentUser;
+      
+      if (!activeRoom) {
+          showNotification("Cannot initialize gallery: Websim connection (room) is not available.", "error");
+          return;
+      }
+      if (!activeUser) {
+          showNotification("Cannot initialize gallery: User information is not available.", "error");
+          return;
+      }
+
+      currentInstance = new window.IcebergCards(activeRoom, activeUser);
       if (window.icebergApp) {
         window.icebergApp.setGalleryInstance(currentInstance);
       } else {
-        // Fallback if icebergApp global isn't fully set up, though less ideal
         window.icebergCardsInstanceGalleryFallback = currentInstance; 
       }
+      console.log("New IcebergCards instance created for gallery.");
     } else {
       console.error("IcebergCards class not found. Gallery cannot be initialized.");
-      if (galleryContainerNew) galleryContainerNew.innerHTML = "<p>Error: Gallery component failed to load.</p>";
+      if (galleryContainerNew) galleryContainerNew.innerHTML = "<p class='no-items-message' style='color: #ff6b6b;'>Error: Gallery component failed to load. (IcebergCards class missing)</p>";
+      showNotification("Gallery component is missing. Cannot display gallery.", "error");
       return;
     }
   }
   
-  // Ensure canvas resizes correctly if it's part of the instance
-  if (currentInstance.canvas && currentInstance.canvas.offsetParent !== null) {
+  if (currentInstance && currentInstance.canvas && currentInstance.canvas.offsetParent !== null) {
       currentInstance.canvas.width = currentInstance.canvas.offsetWidth;
       currentInstance.canvas.height = currentInstance.canvas.offsetHeight;
+      console.log("Gallery canvas resized.");
   }
   
-  // Load data (which now sets up subscription)
-  if (typeof currentInstance.loadData === 'function') {
-    currentInstance.loadData();
+  if (currentInstance && typeof currentInstance.loadData === 'function') {
+    showNotification("Loading gallery items...", "info");
+    await currentInstance.loadData(); 
+  } else if (currentInstance) {
+    console.warn("Gallery instance found, but loadData method is missing or not a function.");
+    showNotification("Could not load gallery data: internal error.", "error");
   }
 }
 
@@ -131,12 +192,13 @@ export function closeGallery() {
   
   const currentInstance = window.icebergApp ? window.icebergApp.icebergCardsInstance : (window.icebergCardsInstanceGalleryFallback || null);
   if (currentInstance) {
-      if (currentInstance.messageContainer) {
+      if (currentInstance.messageContainer && typeof currentInstance.hideMessage === 'function') {
           currentInstance.hideMessage();
       }
-      // Unsubscribe from data updates when gallery is closed
       if (typeof currentInstance.unsubscribeFromData === 'function') {
           currentInstance.unsubscribeFromData();
+      } else {
+          console.warn("Gallery instance found, but unsubscribeFromData method is missing.");
       }
   }
 }
