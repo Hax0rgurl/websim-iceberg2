@@ -12,11 +12,10 @@ export async function downloadAllResearch(category, icebergDataOriginal, topicTy
     return;
   }
 
-  if (typeof JSZip === 'undefined') {
-    alert('Error: JSZip library is not loaded. Cannot create download package.');
-    console.error("JSZip is required for downloading.");
-    return;
-  }
+  // Removed the incorrect check for global JSZip.
+  // The createZipPackage function in zipExporter.js handles the JSZip import.
+  // If JSZip fails to load/import there, an error will be thrown by `new JSZip()`
+  // and caught by the try...catch block below.
 
   const downloadBtn = document.getElementById('downloadBtn');
   
