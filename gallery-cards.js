@@ -1,6 +1,6 @@
 import { createZipPackage } from './modules/exporters/zipExporter.js';
 import { triggerDownload, sanitizeFilename } from './modules/utils/fileUtils.js';
-import { getLevelTitle as getIcebergLevelTitle } from './modules/utils/icebergUtils.js'; // Renamed to avoid conflict
+import { getLevelTitle as getIcebergLevelTitle } from './modules/utils/icebergUtils.js';
 
 class IcebergCards {
     constructor(room, currentUser) {
@@ -10,7 +10,7 @@ class IcebergCards {
         this.cardsContainer = document.getElementById("cards-container");
         this.messageContainer = document.getElementById("message-container");
         this.messageTitle = document.getElementById("message-title");
-        this.messageTextContent = document.getElementById("message-text-content"); // Corrected ID
+        this.messageTextContent = document.getElementById("message-text-content");
         this.closeMessageBtn = document.getElementById("closeMessageBtn");
         this.downloadMessageBtn = document.getElementById("downloadMessageBtn");
         
@@ -22,6 +22,7 @@ class IcebergCards {
         this.particleColors = ["#9969ff", "#ff69a1", "#69b4ff", "#ff9f69"];
         this.selectedCardData = null;
         this.isRevealed = false;
+        this.unsubscribeGallery = null; // To store the unsubscribe function
 
         this.init();
     }
@@ -40,29 +41,57 @@ class IcebergCards {
         } else {
             console.warn("Canvas for particle effects not found or context could not be created.");
         }
+        // `loadData` will be called by `openGallery` to initiate data loading/subscription
     }
 
     /**
-     * Loads iceberg entries from Websim's persistent record storage.
-     * This function acts as part of the "backend" logic for the gallery,
-     * retrieving data that was previously saved.
+     * Loads iceberg entries from Websim's persistent record storage using subscription.
      */
     async loadData() {
         if (!this.room) {
             console.error("Websim room not available for loading gallery data.");
-            this.cardsContainer.innerHTML = "<p>Error: Connection not available for gallery.</p>";
+            if (this.cardsContainer) this.cardsContainer.innerHTML = "<p>Error: Connection not available for gallery.</p>";
             return;
         }
-        try {
-            // Fetching data from the 'iceberg_charts' collection, which serves as the backend data store.
-            this.icebergEntries = await this.room.collection('iceberg_charts').getList();
-            this.icebergEntries.sort((a, b) => new Date(b.created_at || b.timestamp || 0) - new Date(a.created_at || a.timestamp || 0));
+
+        // If not already subscribed, set up the subscription.
+        if (!this.unsubscribeGallery) {
+            try {
+                if (this.cardsContainer) this.cardsContainer.innerHTML = "<p style='color: white; text-align: center; width: 100%;'>Loading gallery items...</p>";
+
+                this.unsubscribeGallery = this.room.collection('iceberg_charts').subscribe(entries => {
+                    console.log(`Gallery subscription update: Received ${entries.length} iceberg entries.`);
+                    // Sort by created_at (descending, newest first)
+                    this.icebergEntries = entries.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                    this.createCardsUI();
+                });
+                // The subscription triggers immediately with the current list.
+            } catch (error) {
+                console.error("Error setting up gallery data subscription:", error);
+                if (this.cardsContainer) this.cardsContainer.innerHTML = "<p style='color: red; text-align: center; width: 100%;'>Error loading gallery items. Check console.</p>";
+            }
+        } else {
+            // Optional: If already subscribed, you might want to force a refresh if needed,
+            // but typically the subscription handles updates.
+            console.log("Gallery data subscription is already active.");
+            // Forcing a re-render with the current locally cached list, just in case.
+            const currentEntries = this.room.collection('iceberg_charts').getList();
+            this.icebergEntries = currentEntries.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
             this.createCardsUI();
-        } catch (error) {
-            console.error("Error loading iceberg entries:", error);
-            this.cardsContainer.innerHTML = "<p>Error loading gallery items.</p>";
         }
     }
+    
+    /**
+     * Unsubscribes from gallery data updates.
+     */
+    unsubscribeFromData() {
+        if (this.unsubscribeGallery) {
+            this.unsubscribeGallery();
+            this.unsubscribeGallery = null;
+            console.log("Unsubscribed from gallery data updates.");
+        }
+    }
+
 
     createCardsUI() {
         if (!this.cardsContainer) {
@@ -124,31 +153,28 @@ class IcebergCards {
         switch (type) {
             case 'mystery': return '❓';
             case 'danger': return '⚠️';
+            case 'fiction': return '📜'; 
             case 'custom': return '❄️';
             default: return '🧊';
         }
     }
 
     selectCard(cardElement, cardData) {
-        if (this.isRevealed && this.selectedCardData?.element === cardElement) { // If clicking the same card again
+        if (this.isRevealed && this.selectedCardData?.element === cardElement) { 
             cardElement.classList.toggle("flipped");
             return;
         }
         if (this.selectedCardData?.element && this.selectedCardData.element !== cardElement) {
-            this.selectedCardData.element.classList.remove("flipped"); // Unflip previous
+            this.selectedCardData.element.classList.remove("flipped"); 
         }
         
         cardElement.classList.toggle("flipped");
         this.selectedCardData = { element: cardElement, data: cardData };
-
-        // No dimming other cards for now, focusing on flip.
-        // If card is flipped to front (detailed side), one might show details in message card.
-        // For now, details are on the card's front face. Clicking button on front shows full details.
     }
 
     revealMessage(cardData) {
         this.isRevealed = true;
-        this.selectedCardData = cardData; // Ensure this is set for download
+        this.selectedCardData = cardData; 
 
         this.messageTitle.textContent = `${cardData.topic || 'Untitled Iceberg'} by ${cardData.username || 'Anonymous'}`;
         
@@ -176,7 +202,7 @@ class IcebergCards {
         this.messageContainer.classList.add("visible");
 
         if (this.ctx) {
-            for (let i = 0; i < 30; i++) { // Reduced burst
+            for (let i = 0; i < 30; i++) { 
                 this.createParticle(window.innerWidth / 2, window.innerHeight / 2, true);
             }
         }
@@ -185,7 +211,6 @@ class IcebergCards {
     hideMessage() {
         this.messageContainer.classList.remove("visible");
         this.isRevealed = false;
-        // this.selectedCardData = null; // Keep selected for potential immediate re-click
     }
 
     async downloadSelectedIceberg() {
@@ -193,27 +218,30 @@ class IcebergCards {
             alert("No iceberg selected for download.");
             return;
         }
-        const { topic, data, type } = this.selectedCardData;
+        const entryData = this.selectedCardData.data || this.selectedCardData; 
+        const { topic, data, type } = entryData;
+
         if (!data || data.length === 0) {
             alert("This iceberg has no data to download.");
             return;
         }
         
-        // Generate research text for the zip package (simplified)
-        let researchContent = `Iceberg: ${topic}\nType: ${type}\n\n`;
+        let researchContent = `Iceberg: ${topic || 'Untitled'}\nType: ${type || 'custom'}\n\n`;
         data.forEach(level => {
             researchContent += `\n=== Level ${level.depth} - ${getIcebergLevelTitle(level.depth, type)} ===\n`;
-            level.facts.forEach(fact => {
-                researchContent += `\n-- ${fact.name} --\nDescription: ${fact.description}\nSignificance: ${fact.significance}\n`;
-                if (fact.controversy) researchContent += `Controversy: ${fact.controversy}\n`;
-            });
+            if (level.facts && Array.isArray(level.facts)) {
+                level.facts.forEach(fact => {
+                    researchContent += `\n-- ${fact.name || 'Unnamed Fact'} --\nDescription: ${fact.description || 'N/A'}\nSignificance: ${fact.significance || 'N/A'}\n`;
+                    if (fact.controversy) researchContent += `Controversy: ${fact.controversy}\n`;
+                });
+            }
         });
 
         try {
             this.downloadMessageBtn.textContent = "Packaging...";
             this.downloadMessageBtn.disabled = true;
-            const zipBlob = await createZipPackage(topic, data, type, researchContent, (progress) => console.log(`Zip progress: ${progress}%`));
-            triggerDownload(zipBlob, `${sanitizeFilename(topic)}_iceberg_website.zip`);
+            const zipBlob = await createZipPackage(topic, data, type, researchContent, (progress) => { /* console.log(`Zip progress: ${progress}%`) */ });
+            triggerDownload(zipBlob, `${sanitizeFilename(topic || 'iceberg')}_website.zip`);
         } catch (error) {
             console.error("Error creating ZIP for gallery item:", error);
             alert("Failed to create download package.");
@@ -225,16 +253,16 @@ class IcebergCards {
     
 
     createMagicalEffect(element) {
-        if (!document.body.contains(element)) return; // Element might be removed
+        if (!document.body.contains(element)) return; 
         const rect = element.getBoundingClientRect();
         const centerX = rect.left + rect.width / 2;
         const centerY = rect.top + rect.height / 2;
 
-        for (let i = 0; i < 10; i++) { // Reduced sparkles
+        for (let i = 0; i < 10; i++) { 
             const sparkle = document.createElement("div");
-            sparkle.className = "light-sparkle";
+            sparkle.className = "light-sparkle"; 
             const angle = Math.random() * Math.PI * 2;
-            const distance = Math.random() * (rect.width / 2); // Confine sparkles closer
+            const distance = Math.random() * (rect.width / 2); 
             sparkle.style.left = `${centerX + Math.cos(angle) * distance - 2.5}px`;
             sparkle.style.top = `${centerY + Math.sin(angle) * distance - 2.5}px`;
             const colors = ["#9969ff", "#ff69a1", "#ffeb3b", "#69b4ff"];
@@ -246,43 +274,45 @@ class IcebergCards {
             setTimeout(() => sparkle.remove(), 1000);
         }
         if (this.ctx) {
-             for (let i = 0; i < 15; i++) { // Reduced particles
+             for (let i = 0; i < 15; i++) { 
                 this.createParticle(centerX, centerY);
             }
         }
     }
 
     setupCanvas() {
-        this.canvas.width = this.canvas.offsetWidth; // Use offsetWidth for visible dimension
-        this.canvas.height = this.canvas.offsetHeight; // Use offsetHeight
+        if (!this.canvas) return;
+        this.canvas.width = this.canvas.offsetWidth; 
+        this.canvas.height = this.canvas.offsetHeight; 
 
         window.addEventListener("resize", () => {
-            if (this.canvas.offsetParent !== null) { // Check if canvas is visible
+            if (this.canvas && this.canvas.offsetParent !== null) { 
                  this.canvas.width = this.canvas.offsetWidth;
                  this.canvas.height = this.canvas.offsetHeight;
             }
         });
-        for (let i = 0; i < 30; i++) { // Reduced initial particles
+        for (let i = 0; i < 30; i++) { 
             this.createParticle(Math.random() * this.canvas.width, Math.random() * this.canvas.height);
         }
     }
 
     createParticle(x, y, isBurst = false) {
+        if(!this.canvas) return; // Ensure canvas exists
         const color = this.particleColors[Math.floor(Math.random() * this.particleColors.length)];
         const particle = {
             x, y,
-            size: Math.random() * (isBurst ? 3 : 2) + 1, // Smaller particles
+            size: Math.random() * (isBurst ? 3 : 2) + 1, 
             color,
-            speedX: (Math.random() - 0.5) * (isBurst ? 6 : 0.5), // Slower general speed
+            speedX: (Math.random() - 0.5) * (isBurst ? 6 : 0.5), 
             speedY: (Math.random() - 0.5) * (isBurst ? 6 : 0.5),
-            life: isBurst ? 60 : 100, // Shorter burst life
+            life: isBurst ? 60 : 100, 
             maxLife: isBurst ? 60 : 100,
         };
         this.particles.push(particle);
     }
 
     animateParticles() {
-        if (!this.ctx || !this.canvas || this.canvas.offsetParent === null) { // Don't animate if canvas not visible
+        if (!this.ctx || !this.canvas || this.canvas.offsetParent === null) { 
             requestAnimationFrame(this.animateParticles.bind(this));
             return;
         }
@@ -292,18 +322,24 @@ class IcebergCards {
             const p = this.particles[i];
             p.x += p.speedX;
             p.y += p.speedY;
-            p.speedX *= 0.98; // Slightly faster decay
+            p.speedX *= 0.98; 
             p.speedY *= 0.98;
             p.life--;
             const opacity = Math.max(0, p.life / p.maxLife);
             this.ctx.beginPath();
-            this.ctx.arc(p.x, p.y, p.size * opacity, 0, Math.PI * 2); // Size shrinks with life
-            this.ctx.fillStyle = `${p.color}${Math.floor(opacity * 200).toString(16).padStart(2, "0")}`; // Cap alpha
+            this.ctx.arc(p.x, p.y, p.size * opacity, 0, Math.PI * 2); 
+            
+            // Ensure alpha value is valid hex
+            let alphaHex = Math.floor(opacity * 255).toString(16);
+            if (alphaHex.length < 2) alphaHex = "0" + alphaHex;
+            if (alphaHex.length > 2) alphaHex = alphaHex.substring(0,2); // Should not happen with floor
+
+            this.ctx.fillStyle = `${p.color}${alphaHex}`; 
             this.ctx.fill();
             if (p.life <= 0) {
                 this.particles.splice(i, 1);
                 i--;
-                if (this.particles.length < 30 && Math.random() < 0.1) { // Slower respawn
+                if (this.particles.length < 30 && Math.random() < 0.1) { 
                     this.createParticle(Math.random() * this.canvas.width, Math.random() * this.canvas.height);
                 }
             }
@@ -312,5 +348,4 @@ class IcebergCards {
     }
 }
 
-// Make class available for instantiation in gallery.js or scripts.js
 window.IcebergCards = IcebergCards;
