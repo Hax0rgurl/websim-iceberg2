@@ -5,7 +5,6 @@ import { getLevelTitle as getIcebergLevelTitleForDisplay } from './utils/iceberg
 /**
  * Generates the iceberg chart based on user input.
  * Manages UI state (buttons, progress bar) and calls AI services.
- * Always generates full images (quick mode removed).
  */
 export async function generateIceberg(topic, type, levels, room) {
   const generateBtn = document.getElementById('generateBtn');
@@ -59,7 +58,7 @@ export async function generateIceberg(topic, type, levels, room) {
     console.log("Research text generated locally:", currentResearchText.substring(0,100) + "...");
     showNotification("Research text compiled.");
 
-    // --- Stage 3: Fetch Images (always generate full images) ---
+    // --- Stage 3: Fetch Images ---
     icebergChart.innerHTML = '<p>Fetching images for facts (Stage 2/3)...</p>';
     showNotification("Starting image generation for facts...");
     // `fetchAllImages` will update progress internally from 50% to 100%.

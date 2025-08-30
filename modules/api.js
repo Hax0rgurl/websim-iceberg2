@@ -330,7 +330,6 @@ function getLevelDescriptionInternal(depth, type, maxLevels) {
 
 /**
  * Fetches images for all facts in the iceberg data.
- * Now supports both AI generation and internet image search.
  * Iterates through levels and facts, calling `generateImage` for each.
  * Updates progress bar based on image processing.
  * @param {Array} levelsData - The array of iceberg levels.
@@ -359,7 +358,7 @@ export async function fetchAllImages(levelsData, imageStatusCallback) {
     return;
   }
   
-  showNotification(`Preparing to generate ${totalImagesToFetch} images using AI and internet search...`);
+  showNotification(`Preparing to generate ${totalImagesToFetch} images...`);
 
   levelsData.forEach(level => {
     if (level.facts && Array.isArray(level.facts)) {
@@ -368,12 +367,12 @@ export async function fetchAllImages(levelsData, imageStatusCallback) {
             const promise = generateImage(fact) 
               .then(imageUrl => {
                 fact.imageURL = imageUrl; 
-                if(imageStatusCallback) imageStatusCallback(fact.name || 'Unnamed Fact', 'Success (AI or Internet)');
+                if(imageStatusCallback) imageStatusCallback(fact.name || 'Unnamed Fact', 'Success');
               })
               .catch(err => {
                 console.error(`Failed to process image for ${fact.name || 'Unnamed Fact'}: ${err}`);
                 fact.imageURL = `${AI_CONFIG.imageApiUrl}${encodeURIComponent(fact.imagePrompt || 'Error Generating Image')}?nologo=true&seed=${Math.floor(Math.random() * 1000000)}&width=300&height=300`; 
-                if(imageStatusCallback) imageStatusCallback(fact.name || 'Unnamed Fact', `Error - Using AI Fallback`);
+                if(imageStatusCallback) imageStatusCallback(fact.name || 'Unnamed Fact', `Error - Using Fallback`);
               })
               .finally(() => {
                 processedImages++;
@@ -391,14 +390,14 @@ export async function fetchAllImages(levelsData, imageStatusCallback) {
 
   await Promise.all(imagePromises); 
   setProgress(100); 
-  showNotification("All image processing complete (AI + Internet sources).");
+  showNotification("All image processing complete.");
 }
 
 /**
  * Generates an image for a given fact using its imagePrompt.
- * Now supports both AI generation and internet image search.
- * Prioritizes `websim.imageGen`, then tries internet search, then falls back to Pollinations.ai.
- * Uses 300x300 dimensions to manage performance and memory.
+ * Prioritizes `websim.imageGen` and falls back to Pollinations.ai.
+ * Critically, uses 300x300 dimensions to manage performance and memory,
+ * which was a key fix for previous "Array buffer allocation failed" errors during zipping.
  * @param {object} fact - The fact object containing `imagePrompt` and `name`.
  * @returns {Promise<string>} - A promise that resolves to the image URL.
  */
@@ -414,7 +413,6 @@ async function generateImage(fact) {
   showNotification(`Generating image for: "${factName}"...`);
   console.log(`Attempting image generation for [${factName}]: "${prompt}"`);
 
-  // Try AI generation first
   try {
     if (typeof websim !== 'undefined' && websim.imageGen) {
       const result = await websim.imageGen({
@@ -423,140 +421,19 @@ async function generateImage(fact) {
         height: 300, 
       });
       if (result && result.url) {
-        console.log(`Websim AI image generated for [${factName}]: ${result.url}`);
+        console.log(`Websim image generated for [${factName}]: ${result.url}`);
         return result.url;
       }
-      console.warn(`Websim image generation for [${factName}] did not return a valid URL. Trying internet search.`);
+      console.warn(`Websim image generation for [${factName}] did not return a valid URL. Falling back.`);
     } else {
-      console.log("Websim image generation service not available. Trying internet search.");
+      console.log("Websim image generation service not available. Using Pollinations.ai fallback.");
     }
   } catch (websimError) {
-    console.warn(`Websim image generation failed for [${factName}] ("${prompt}"): ${websimError.message}. Trying internet search.`);
+    console.warn(`Websim image generation failed for [${factName}] ("${prompt}"): ${websimError.message}. Falling back to Pollinations.ai.`);
   }
 
-  // Try internet image search
-  try {
-    console.log(`Searching internet for images for [${factName}], prompt: "${prompt}"`);
-    const internetImage = await searchInternetImage(prompt, factName);
-    if (internetImage) {
-      console.log(`Internet image found for [${factName}]: ${internetImage}`);
-      return internetImage;
-    }
-    console.warn(`No suitable internet image found for [${factName}]. Using AI fallback.`);
-  } catch (internetError) {
-    console.warn(`Internet image search failed for [${factName}]: ${internetError.message}. Using AI fallback.`);
-  }
-
-  // Final fallback to Pollinations.ai
   console.log(`Using Pollinations.ai fallback for [${factName}], prompt: "${prompt}"`);
   const seed = Math.floor(Math.random() * 1000000); 
   const encodedPrompt = encodeURIComponent(prompt);
   return `${AI_CONFIG.imageApiUrl}${encodedPrompt}?nologo=true&seed=${seed}&width=300&height=300`;
-}
-
-/**
- * Searches for real images on the internet using Unsplash API
- * @param {string} prompt - The search query
- * @param {string} factName - Name of the fact for logging
- * @returns {Promise<string|null>} - Image URL or null if not found
- */
-async function searchInternetImage(prompt, factName) {
-  try {
-    // Clean up the prompt for better search results
-    const searchQuery = prompt
-      .replace(/\b(image of|photo of|picture of)\b/gi, '') // Remove redundant words
-      .replace(/[^\w\s]/g, ' ') // Remove special characters
-      .replace(/\s+/g, ' ') // Normalize spaces
-      .trim();
-    
-    if (!searchQuery) {
-      throw new Error('Empty search query after cleaning');
-    }
-
-    // Try Unsplash first (free tier, no API key needed for basic search)
-    const unsplashUrl = `https://api.unsplash.com/photos/random?query=${encodeURIComponent(searchQuery)}&w=300&h=300&client_id=your_unsplash_access_key`;
-    
-    // Since we don't have API keys, use a direct image search service
-    // Using Lorem Picsum with a topic-based approach
-    const loremPicsumUrl = `https://picsum.photos/300/300?random=${Math.floor(Math.random() * 1000)}`;
-    
-    // For a more targeted approach, use a search-based service
-    // This is a placeholder for a real image search API
-    const searchBasedUrl = await getSearchBasedImage(searchQuery);
-    
-    if (searchBasedUrl) {
-      return searchBasedUrl;
-    }
-    
-    // Fallback to Lorem Picsum with a seed based on the search term
-    const seed = searchQuery.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    return `https://picsum.photos/seed/${seed}/300/300`;
-    
-  } catch (error) {
-    console.error(`Error searching for internet image: ${error.message}`);
-    return null;
-  }
-}
-
-/**
- * Attempts to get a relevant image using a search-based approach
- * @param {string} query - The search query
- * @returns {Promise<string|null>} - Image URL or null
- */
-async function getSearchBasedImage(query) {
-  try {
-    // Use a free image search service like Pixabay (requires API key in production)
-    // For now, we'll use a service that doesn't require authentication
-    
-    // Try to match common categories to stock photo services
-    const categories = {
-      'nature': ['landscape', 'forest', 'mountain', 'ocean', 'sky'],
-      'technology': ['computer', 'circuit', 'digital', 'electronic'],
-      'food': ['meal', 'dish', 'cooking', 'restaurant'],
-      'science': ['laboratory', 'research', 'experiment', 'microscope'],
-      'history': ['ancient', 'old', 'vintage', 'historical'],
-      'space': ['galaxy', 'planet', 'stars', 'cosmos', 'universe'],
-      'urban': ['city', 'building', 'street', 'architecture']
-    };
-    
-    let category = 'nature'; // default
-    const lowerQuery = query.toLowerCase();
-    
-    for (const [cat, keywords] of Object.entries(categories)) {
-      if (keywords.some(keyword => lowerQuery.includes(keyword))) {
-        category = cat;
-        break;
-      }
-    }
-    
-    // Use a hash of the query to get consistent results
-    const hash = query.split('').reduce((acc, char) => {
-      return ((acc << 5) - acc + char.charCodeAt(0)) & 0xffffffff;
-    }, 0);
-    
-    const imageId = Math.abs(hash) % 1000 + 1;
-    
-    // Try different stock photo services
-    const stockServices = [
-      `https://picsum.photos/id/${imageId}/300/300`,
-      `https://source.unsplash.com/300x300/?${category}`,
-      `https://images.pexels.com/photos/${imageId}/pexels-photo-${imageId}.jpeg?auto=compress&cs=tinysrgb&w=300&h=300&dpr=1`
-    ];
-    
-    // Test the first available service
-    for (const serviceUrl of stockServices) {
-      try {
-        const response = await fetch(serviceUrl, { method: 'HEAD', mode: 'no-cors' });
-        return serviceUrl; // If no error, assume it's valid
-      } catch (e) {
-        continue; // Try next service
-      }
-    }
-    
-    return stockServices[0]; // Return first one as fallback
-    
-  } catch (error) {
-    console.error(`Error in getSearchBasedImage: ${error.message}`);
-    return null;
-  }
 }
