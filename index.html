@@ -227,6 +227,18 @@
         </button>
         <div class="button-shadow"></div>
       </div>
+      <div class="button-wrap">
+        <button id="saveToGalleryBtn" disabled>
+          <span>Save to Gallery</span>
+        </button>
+        <div class="button-shadow"></div>
+      </div>
+      <div class="button-wrap">
+        <button id="openGalleryBtn">
+          <span>Gallery</span>
+        </button>
+        <div class="button-shadow"></div>
+      </div>
     </div>
     
     <!-- Updated progress bar -->
@@ -237,6 +249,11 @@
     
     <div id="icebergChart" class="iceberg-chart"></div>
     <pre id="researchText" style="display:none;"></pre>
+    <section id="gallerySection" style="display:none; margin-top:30px;">
+      <h2 style="margin-bottom:10px;">Iceberg Gallery</h2>
+      <div id="galleryCards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;"></div>
+      <p id="galleryEmpty" style="opacity:0.8;">The gallery is empty. Create and save an iceberg to be the first!</p>
+    </section>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
