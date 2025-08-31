@@ -50,8 +50,9 @@ export async function downloadAllResearch(category, icebergDataOriginal, topicTy
         topicType, 
         researchContent, 
         setProgress, // Pass the progress bar update function.
-        (message) => { // Verbose on-screen progress while zipping
-            showNotification(message);
+        (message) => { // Pass a simple notification wrapper for verbose progress.
+            console.log("Zip Progress (downloader):", message); // Log detailed steps.
+            // showNotification(message); // Optionally show these as on-screen notifications.
         }
     );
     showNotification("ZIP package created successfully!");

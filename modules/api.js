@@ -226,11 +226,19 @@ ${requirements}
     - "description": Detailed description (2-4 sentences).
     - "significance": Why it's interesting/relevant (2-3 sentences).
     - "controversy": (Optional) Debates or theories. If none, omit or null.
-    - "imagePrompt": A short, descriptive prompt for an AI image generator (e.g., "Eerie underwater microphone array").
+    - "imagePrompt": A photographic prompt that directly depicts the subject matter. Create prompts for realistic photographs that visually represent exactly what is being discussed. For example: if discussing "Black Cats in Medieval Europe", the prompt should be "A black cat sitting in a medieval European setting"; if discussing "The Bloop Sound", use "Underwater recording equipment in deep ocean waters". The photograph should show the actual subject, object, location, or phenomenon being described, not abstract or symbolic representations.
 - If the user's topic includes "DO NOT" or similar negative instructions, those elements must be completely omitted.
 - Facts should be real, documented cases or findings for non-fiction types.
 - Each entry should be a specific, concrete example.
 - For non-fiction, focus on actual occurrences and findings.
+
+CRITICAL IMAGE PROMPT GUIDELINES:
+- Image prompts must describe PHOTOGRAPHS, not illustrations or artwork
+- The photograph should directly show what the fact is about - if discussing an object, show that object; if discussing a location, show that location; if discussing a phenomenon, show evidence or documentation of it
+- Use descriptive photography terms like "close-up photograph of", "wide shot of", "documentary photograph showing", "archival photograph of"
+- Include specific visual details that correspond to the content: colors, settings, objects, people, or environments mentioned in the fact
+- Avoid abstract, symbolic, or artistic interpretations - focus on literal photographic representation
+- Examples of good prompts: "Close-up photograph of a vintage 1940s radio broadcasting equipment", "Documentary photograph of Antarctic ice core drilling operation", "Archival photograph of 19th century medical instruments"
 
 Guidelines for ${type.charAt(0).toUpperCase() + type.slice(1)} Mode:
 ${generateLevelGuidelinesInternal(type, levels, domain)}
@@ -248,7 +256,7 @@ Return the response directly as JSON following this schema exactly, with no addi
           "description": "Detailed description (2-4 sentences).",
           "significance": "Real-world impact or relevance (2-3 sentences).",
           "controversy": "Controversy or theories (2-3 sentences, if any).",
-          "imagePrompt": "Image prompt for AI (e.g., 'An image of...')"
+          "imagePrompt": "Photographic prompt showing exactly what this fact discusses (e.g., 'Documentary photograph of underwater microphone array used for ocean monitoring')"
         },
         {
           "name": "Specific Example Name 2",
@@ -395,33 +403,36 @@ export async function fetchAllImages(levelsData, imageStatusCallback) {
 
 /**
  * Generates an image for a given fact using its imagePrompt.
+ * Enhanced to create photographs that directly correspond to section content.
  * Prioritizes `websim.imageGen` and falls back to Pollinations.ai.
- * Critically, uses 300x300 dimensions to manage performance and memory,
- * which was a key fix for previous "Array buffer allocation failed" errors during zipping.
+ * Uses 300x300 dimensions to manage performance and memory.
  * @param {object} fact - The fact object containing `imagePrompt` and `name`.
  * @returns {Promise<string>} - A promise that resolves to the image URL.
  */
 async function generateImage(fact) { 
-  const prompt = fact.imagePrompt;
+  const basePrompt = fact.imagePrompt;
   const factName = fact.name || 'Unnamed Fact';
 
-  if (!prompt) {
+  if (!basePrompt) {
     console.warn(`Fact "${factName}" is missing an imagePrompt. Using placeholder.`);
     return `https://via.placeholder.com/300?text=No+Prompt+For+${encodeURIComponent(factName)}`;
   }
   
-  showNotification(`Generating image for: "${factName}"...`);
-  console.log(`Attempting image generation for [${factName}]: "${prompt}"`);
+  // Enhanced prompt to ensure photographic style and direct correspondence to content
+  const enhancedPrompt = `Professional photograph: ${basePrompt}. High quality, realistic, photographic style, well-lit, clear focus, documentary photography`;
+  
+  showNotification(`Generating photograph for: "${factName}"...`);
+  console.log(`Attempting photographic image generation for [${factName}]: "${enhancedPrompt}"`);
 
   try {
     if (typeof websim !== 'undefined' && websim.imageGen) {
       const result = await websim.imageGen({
-        prompt: prompt,
+        prompt: enhancedPrompt,
         width: 300, 
         height: 300, 
       });
       if (result && result.url) {
-        console.log(`Websim image generated for [${factName}]: ${result.url}`);
+        console.log(`Websim photograph generated for [${factName}]: ${result.url}`);
         return result.url;
       }
       console.warn(`Websim image generation for [${factName}] did not return a valid URL. Falling back.`);
@@ -429,11 +440,11 @@ async function generateImage(fact) {
       console.log("Websim image generation service not available. Using Pollinations.ai fallback.");
     }
   } catch (websimError) {
-    console.warn(`Websim image generation failed for [${factName}] ("${prompt}"): ${websimError.message}. Falling back to Pollinations.ai.`);
+    console.warn(`Websim image generation failed for [${factName}] ("${enhancedPrompt}"): ${websimError.message}. Falling back to Pollinations.ai.`);
   }
 
-  console.log(`Using Pollinations.ai fallback for [${factName}], prompt: "${prompt}"`);
+  console.log(`Using Pollinations.ai fallback for [${factName}], enhanced prompt: "${enhancedPrompt}"`);
   const seed = Math.floor(Math.random() * 1000000); 
-  const encodedPrompt = encodeURIComponent(prompt);
+  const encodedPrompt = encodeURIComponent(enhancedPrompt);
   return `${AI_CONFIG.imageApiUrl}${encodedPrompt}?nologo=true&seed=${seed}&width=300&height=300`;
 }
