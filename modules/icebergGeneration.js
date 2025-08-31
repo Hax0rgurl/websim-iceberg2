@@ -62,14 +62,18 @@ export async function generateIceberg(topic, type, levels, quickMode, room) {
     if (!quickMode) {
       icebergChart.innerHTML = '<p>Fetching images for facts (Stage 2/3)...</p>';
       showNotification("Starting image generation for facts...");
-      // `fetchAllImages` will update progress internally from 50% to 100%.
+      // Pass topic and type for section-level photograph generation
       await fetchAllImages(generatedIcebergData, (factName, status) => {
         showNotification(`Image for "${factName}": ${status}`);
-      });
+      }, topic, type);
     } else {
-      // Assign placeholder images for quick mode.
+      // Assign placeholder images for quick mode (both facts and sections)
       showNotification("Quick mode: Assigning placeholder images.");
       generatedIcebergData.forEach(level => {
+        // Section placeholder
+        level.sectionImageURL = `https://via.placeholder.com/400x300?text=Level+${level.depth}+Photo`;
+        
+        // Fact placeholders  
         if (level.facts && Array.isArray(level.facts)) {
           level.facts.forEach(fact => {
             fact.imageURL = `https://via.placeholder.com/300x300?text=${encodeURIComponent(fact.name || 'Image')}`;

@@ -226,19 +226,11 @@ ${requirements}
     - "description": Detailed description (2-4 sentences).
     - "significance": Why it's interesting/relevant (2-3 sentences).
     - "controversy": (Optional) Debates or theories. If none, omit or null.
-    - "imagePrompt": A photographic prompt that directly depicts the subject matter. Create prompts for realistic photographs that visually represent exactly what is being discussed. For example: if discussing "Black Cats in Medieval Europe", the prompt should be "A black cat sitting in a medieval European setting"; if discussing "The Bloop Sound", use "Underwater recording equipment in deep ocean waters". The photograph should show the actual subject, object, location, or phenomenon being described, not abstract or symbolic representations.
+    - "imagePrompt": A short, descriptive prompt for an AI image generator (e.g., "Eerie underwater microphone array").
 - If the user's topic includes "DO NOT" or similar negative instructions, those elements must be completely omitted.
 - Facts should be real, documented cases or findings for non-fiction types.
 - Each entry should be a specific, concrete example.
 - For non-fiction, focus on actual occurrences and findings.
-
-CRITICAL IMAGE PROMPT GUIDELINES:
-- Image prompts must describe PHOTOGRAPHS, not illustrations or artwork
-- The photograph should directly show what the fact is about - if discussing an object, show that object; if discussing a location, show that location; if discussing a phenomenon, show evidence or documentation of it
-- Use descriptive photography terms like "close-up photograph of", "wide shot of", "documentary photograph showing", "archival photograph of"
-- Include specific visual details that correspond to the content: colors, settings, objects, people, or environments mentioned in the fact
-- Avoid abstract, symbolic, or artistic interpretations - focus on literal photographic representation
-- Examples of good prompts: "Close-up photograph of a vintage 1940s radio broadcasting equipment", "Documentary photograph of Antarctic ice core drilling operation", "Archival photograph of 19th century medical instruments"
 
 Guidelines for ${type.charAt(0).toUpperCase() + type.slice(1)} Mode:
 ${generateLevelGuidelinesInternal(type, levels, domain)}
@@ -256,7 +248,7 @@ Return the response directly as JSON following this schema exactly, with no addi
           "description": "Detailed description (2-4 sentences).",
           "significance": "Real-world impact or relevance (2-3 sentences).",
           "controversy": "Controversy or theories (2-3 sentences, if any).",
-          "imagePrompt": "Photographic prompt showing exactly what this fact discusses (e.g., 'Documentary photograph of underwater microphone array used for ocean monitoring')"
+          "imagePrompt": "Image prompt for AI (e.g., 'An image of...')"
         },
         {
           "name": "Specific Example Name 2",
@@ -337,18 +329,97 @@ function getLevelDescriptionInternal(depth, type, maxLevels) {
 }
 
 /**
- * Fetches images for all facts in the iceberg data.
- * Iterates through levels and facts, calling `generateImage` for each.
+ * Generates a section-level photograph prompt based on the level's content and theme.
+ * This creates photographs that visually represent what the section discusses.
+ * @param {object} level - The level object with facts
+ * @param {string} topic - The main iceberg topic
+ * @param {string} type - The iceberg type
+ * @returns {string} - A descriptive prompt for section photography
+ */
+function generateSectionImagePrompt(level, topic, type) {
+  if (!level || !level.facts || !Array.isArray(level.facts) || level.facts.length === 0) {
+    return `A photograph related to ${topic}`;
+  }
+
+  // Extract key themes and subjects from the level's facts
+  const factNames = level.facts.map(fact => fact.name).join(', ');
+  const commonThemes = level.facts
+    .map(fact => fact.description)
+    .join(' ')
+    .toLowerCase();
+
+  // Identify visual elements that could be photographed
+  let visualSubject = '';
+  
+  // Look for concrete, photographable subjects in the content
+  if (commonThemes.includes('black cat')) {
+    visualSubject = 'a black cat';
+  } else if (commonThemes.includes('ocean') || commonThemes.includes('underwater') || commonThemes.includes('deep sea')) {
+    visualSubject = 'an underwater ocean scene';
+  } else if (commonThemes.includes('forest') || commonThemes.includes('trees') || commonThemes.includes('woodland')) {
+    visualSubject = 'a dark forest scene';
+  } else if (commonThemes.includes('mountain') || commonThemes.includes('peak') || commonThemes.includes('cliff')) {
+    visualSubject = 'a dramatic mountain landscape';
+  } else if (commonThemes.includes('building') || commonThemes.includes('structure') || commonThemes.includes('architecture')) {
+    visualSubject = 'an architectural structure';
+  } else if (commonThemes.includes('laboratory') || commonThemes.includes('experiment') || commonThemes.includes('scientific')) {
+    visualSubject = 'a scientific laboratory setting';
+  } else if (commonThemes.includes('ancient') || commonThemes.includes('historical') || commonThemes.includes('artifact')) {
+    visualSubject = 'an ancient historical artifact or ruin';
+  } else if (commonThemes.includes('space') || commonThemes.includes('cosmic') || commonThemes.includes('celestial')) {
+    visualSubject = 'a cosmic space scene';
+  } else if (commonThemes.includes('ice') || commonThemes.includes('arctic') || commonThemes.includes('frozen')) {
+    visualSubject = 'an icy arctic landscape';
+  } else {
+    // Extract the most significant visual element from fact names or descriptions
+    const firstFact = level.facts[0];
+    if (firstFact && firstFact.name) {
+      // Create a generic but relevant visual representation
+      const factWords = firstFact.name.toLowerCase().split(' ');
+      if (factWords.some(word => ['sound', 'audio', 'frequency'].includes(word))) {
+        visualSubject = 'sound waves or audio equipment';
+      } else if (factWords.some(word => ['light', 'glow', 'illumination'].includes(word))) {
+        visualSubject = 'mysterious lighting or illumination';
+      } else if (factWords.some(word => ['creature', 'animal', 'being'].includes(word))) {
+        visualSubject = 'an unknown creature or animal';
+      } else {
+        visualSubject = `something related to ${firstFact.name.toLowerCase()}`;
+      }
+    } else {
+      visualSubject = `elements related to ${topic.toLowerCase()}`;
+    }
+  }
+
+  // Adjust photographic style based on iceberg type and level depth
+  let photographicStyle = '';
+  if (type === 'mystery') {
+    photographicStyle = level.depth <= 3 ? 'atmospheric, mysterious photography' : 'dark, enigmatic, high-contrast photography';
+  } else if (type === 'danger') {
+    photographicStyle = level.depth <= 3 ? 'documentary-style photography' : 'dramatic, ominous, warning-style photography';
+  } else if (type === 'fiction') {
+    photographicStyle = level.depth <= 3 ? 'cinematic, story-book photography' : 'fantastical, otherworldly photography';
+  } else {
+    photographicStyle = level.depth <= 3 ? 'clear, professional photography' : 'artistic, conceptual photography';
+  }
+
+  return `A photograph of ${visualSubject}, ${photographicStyle}, high quality, realistic`;
+}
+
+/**
+ * Fetches images for all facts AND generates section-level photographs for levels.
  * Updates progress bar based on image processing.
  * @param {Array} levelsData - The array of iceberg levels.
  * @param {Function} imageStatusCallback - Optional callback for individual image status.
+ * @param {string} topic - The main iceberg topic for section image context.
+ * @param {string} type - The iceberg type for section image styling.
  * @returns {Promise<void>} - A promise that resolves when all images are fetched/processed.
  */
-export async function fetchAllImages(levelsData, imageStatusCallback) {
+export async function fetchAllImages(levelsData, imageStatusCallback, topic = '', type = 'custom') {
   const imagePromises = [];
   let totalImagesToFetch = 0;
   let processedImages = 0;
 
+  // Count fact images
   levelsData.forEach(level => {
     if (level.facts && Array.isArray(level.facts)) {
       level.facts.forEach(fact => {
@@ -359,6 +430,9 @@ export async function fetchAllImages(levelsData, imageStatusCallback) {
     }
   });
 
+  // Add section-level photographs to the count
+  totalImagesToFetch += levelsData.length;
+
   if (totalImagesToFetch === 0) {
     console.warn("No valid image prompts found in facts. Skipping image generation phase.");
     showNotification("No images to generate (no valid prompts found).");
@@ -366,8 +440,37 @@ export async function fetchAllImages(levelsData, imageStatusCallback) {
     return;
   }
   
-  showNotification(`Preparing to generate ${totalImagesToFetch} images...`);
+  showNotification(`Preparing to generate ${totalImagesToFetch} images (${levelsData.length} section photographs + fact images)...`);
 
+  // Generate section-level photographs first
+  levelsData.forEach((level, levelIndex) => {
+    const sectionImagePrompt = generateSectionImagePrompt(level, topic, type);
+    level.sectionImagePrompt = sectionImagePrompt; // Store the prompt for reference
+    
+    const sectionImagePromise = generateImage({ 
+      imagePrompt: sectionImagePrompt, 
+      name: `Level ${level.depth} Section` 
+    })
+      .then(imageUrl => {
+        level.sectionImageURL = imageUrl; // Store section image on level
+        if(imageStatusCallback) imageStatusCallback(`Level ${level.depth} Section Photo`, 'Success');
+      })
+      .catch(err => {
+        console.error(`Failed to generate section photograph for Level ${level.depth}: ${err}`);
+        level.sectionImageURL = `https://via.placeholder.com/400x300?text=Level+${level.depth}+Photo`;
+        if(imageStatusCallback) imageStatusCallback(`Level ${level.depth} Section Photo`, 'Error - Using Placeholder');
+      })
+      .finally(() => {
+        processedImages++;
+        const imagePhaseProgress = totalImagesToFetch > 0 ? (processedImages / totalImagesToFetch) * 50 : 0;
+        setProgress(50 + imagePhaseProgress);
+        console.log(`Section image progress: ${processedImages}/${totalImagesToFetch} for Level ${level.depth}`);
+      });
+    
+    imagePromises.push(sectionImagePromise);
+  });
+
+  // Generate fact images
   levelsData.forEach(level => {
     if (level.facts && Array.isArray(level.facts)) {
       level.facts.forEach(fact => {
@@ -398,41 +501,38 @@ export async function fetchAllImages(levelsData, imageStatusCallback) {
 
   await Promise.all(imagePromises); 
   setProgress(100); 
-  showNotification("All image processing complete.");
+  showNotification("All image processing complete (section photographs + fact images).");
 }
 
 /**
  * Generates an image for a given fact using its imagePrompt.
- * Enhanced to create photographs that directly correspond to section content.
  * Prioritizes `websim.imageGen` and falls back to Pollinations.ai.
- * Uses 300x300 dimensions to manage performance and memory.
+ * Critically, uses 300x300 dimensions to manage performance and memory,
+ * which was a key fix for previous "Array buffer allocation failed" errors during zipping.
  * @param {object} fact - The fact object containing `imagePrompt` and `name`.
  * @returns {Promise<string>} - A promise that resolves to the image URL.
  */
 async function generateImage(fact) { 
-  const basePrompt = fact.imagePrompt;
+  const prompt = fact.imagePrompt;
   const factName = fact.name || 'Unnamed Fact';
 
-  if (!basePrompt) {
+  if (!prompt) {
     console.warn(`Fact "${factName}" is missing an imagePrompt. Using placeholder.`);
     return `https://via.placeholder.com/300?text=No+Prompt+For+${encodeURIComponent(factName)}`;
   }
   
-  // Enhanced prompt to ensure photographic style and direct correspondence to content
-  const enhancedPrompt = `Professional photograph: ${basePrompt}. High quality, realistic, photographic style, well-lit, clear focus, documentary photography`;
-  
-  showNotification(`Generating photograph for: "${factName}"...`);
-  console.log(`Attempting photographic image generation for [${factName}]: "${enhancedPrompt}"`);
+  showNotification(`Generating image for: "${factName}"...`);
+  console.log(`Attempting image generation for [${factName}]: "${prompt}"`);
 
   try {
     if (typeof websim !== 'undefined' && websim.imageGen) {
       const result = await websim.imageGen({
-        prompt: enhancedPrompt,
+        prompt: prompt,
         width: 300, 
         height: 300, 
       });
       if (result && result.url) {
-        console.log(`Websim photograph generated for [${factName}]: ${result.url}`);
+        console.log(`Websim image generated for [${factName}]: ${result.url}`);
         return result.url;
       }
       console.warn(`Websim image generation for [${factName}] did not return a valid URL. Falling back.`);
@@ -440,11 +540,11 @@ async function generateImage(fact) {
       console.log("Websim image generation service not available. Using Pollinations.ai fallback.");
     }
   } catch (websimError) {
-    console.warn(`Websim image generation failed for [${factName}] ("${enhancedPrompt}"): ${websimError.message}. Falling back to Pollinations.ai.`);
+    console.warn(`Websim image generation failed for [${factName}] ("${prompt}"): ${websimError.message}. Falling back to Pollinations.ai.`);
   }
 
-  console.log(`Using Pollinations.ai fallback for [${factName}], enhanced prompt: "${enhancedPrompt}"`);
+  console.log(`Using Pollinations.ai fallback for [${factName}], prompt: "${prompt}"`);
   const seed = Math.floor(Math.random() * 1000000); 
-  const encodedPrompt = encodeURIComponent(enhancedPrompt);
+  const encodedPrompt = encodeURIComponent(prompt);
   return `${AI_CONFIG.imageApiUrl}${encodedPrompt}?nologo=true&seed=${seed}&width=300&height=300`;
 }
