@@ -107,7 +107,7 @@ export function generateEntryContent(fact) {
 import { getLevelTitle } from './utils/icebergUtils.js';
 
 /**
- * Displays the generated iceberg chart in the DOM with section photographs.
+ * Displays the generated iceberg chart in the DOM.
  * @param {Array} levels - The array of iceberg levels.
  * @param {string} type - The type of iceberg topic.
  */
@@ -127,39 +127,14 @@ export function displayIceberg(levels, type) {
     levelDiv.setAttribute('data-depth', level.depth);
     levelDiv.style.animationDelay = `${levelIndex * 0.15}s`;
 
-    // Add section photograph if available
-    if (level.sectionImageURL) {
-      const sectionImageDiv = document.createElement('div');
-      sectionImageDiv.className = 'section-photograph';
-      sectionImageDiv.style.cssText = `
-        margin-bottom: 15px;
-        text-align: center;
-        border-radius: 8px;
-        overflow: hidden;
-        box-shadow: 0 4px 8px rgba(0,0,0,0.3);
-      `;
-      
-      const sectionImage = document.createElement('img');
-      sectionImage.src = level.sectionImageURL;
-      sectionImage.alt = `Photograph representing Level ${level.depth} content`;
-      sectionImage.style.cssText = `
-        width: 100%;
-        max-width: 400px;
-        height: 250px;
-        object-fit: cover;
-        border-radius: 8px;
-      `;
-      sectionImage.loading = 'lazy';
-      
-      sectionImageDiv.appendChild(sectionImage);
-      levelDiv.appendChild(sectionImageDiv);
-    }
-
     const titleEl = document.createElement('h2');
     titleEl.className = 'level-title';
     titleEl.textContent = `Level ${level.depth} - ${getLevelTitle(level.depth, type)}`;
     
     titleEl.addEventListener('click', () => {
+      // Assuming toggleAllFactDetails needs the raw fact data for the level
+      // It might need access to the full icebergData structure if facts are not on `level` directly
+      // For now, assuming `level.facts` is available.
       if (window.icebergApp && window.icebergApp.icebergData) {
         const currentLevelData = window.icebergApp.icebergData.find(l => l.depth === level.depth);
         if (currentLevelData) {
@@ -187,7 +162,7 @@ export function displayIceberg(levels, type) {
           }
         });
         
-        li.style.animationDelay = `${(factIndex * 0.1)}s`;
+        li.style.animationDelay = `${(factIndex * 0.1)}s`; // Corrected delay calculation
         entriesList.appendChild(li);
       });
     } else {

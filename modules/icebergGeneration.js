@@ -5,8 +5,9 @@ import { getLevelTitle as getIcebergLevelTitleForDisplay } from './utils/iceberg
 /**
  * Generates the iceberg chart based on user input.
  * Manages UI state (buttons, progress bar) and calls AI services.
+ * Always generates full images (quick mode removed).
  */
-export async function generateIceberg(topic, type, levels, quickMode, room) {
+export async function generateIceberg(topic, type, levels, room) {
   const generateBtn = document.getElementById('generateBtn');
   const icebergChart = document.getElementById('icebergChart');
   const researchTextEl = document.getElementById('researchText');
@@ -58,30 +59,13 @@ export async function generateIceberg(topic, type, levels, quickMode, room) {
     console.log("Research text generated locally:", currentResearchText.substring(0,100) + "...");
     showNotification("Research text compiled.");
 
-    // --- Stage 3: Fetch Images (if not quickMode) ---
-    if (!quickMode) {
-      icebergChart.innerHTML = '<p>Fetching images for facts (Stage 2/3)...</p>';
-      showNotification("Starting image generation for facts...");
-      // Pass topic and type for section-level photograph generation
-      await fetchAllImages(generatedIcebergData, (factName, status) => {
-        showNotification(`Image for "${factName}": ${status}`);
-      }, topic, type);
-    } else {
-      // Assign placeholder images for quick mode (both facts and sections)
-      showNotification("Quick mode: Assigning placeholder images.");
-      generatedIcebergData.forEach(level => {
-        // Section placeholder
-        level.sectionImageURL = `https://via.placeholder.com/400x300?text=Level+${level.depth}+Photo`;
-        
-        // Fact placeholders  
-        if (level.facts && Array.isArray(level.facts)) {
-          level.facts.forEach(fact => {
-            fact.imageURL = `https://via.placeholder.com/300x300?text=${encodeURIComponent(fact.name || 'Image')}`;
-          });
-        }
-      });
-      setProgress(100); // Quick mode skips image fetching, so jump to 100%.
-    }
+    // --- Stage 3: Fetch Images (always generate full images) ---
+    icebergChart.innerHTML = '<p>Fetching images for facts (Stage 2/3)...</p>';
+    showNotification("Starting image generation for facts...");
+    // `fetchAllImages` will update progress internally from 50% to 100%.
+    await fetchAllImages(generatedIcebergData, (factName, status) => {
+      showNotification(`Image for "${factName}": ${status}`);
+    });
 
     // --- Final Stage: Display Iceberg and Update Global State ---
     showNotification("Displaying iceberg chart (Stage 3/3)...");
