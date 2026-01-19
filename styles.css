@@ -392,6 +392,17 @@ button.generating span {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
+/* Invisible bridge to prevent dropdown closing on hover gap */
+.games-dropdown::before {
+  content: '';
+  position: absolute;
+  top: -20px;
+  left: 0;
+  width: 100%;
+  height: 20px;
+  background: transparent;
+}
+
 .games-nav:hover .games-dropdown {
   display: flex;
 }
