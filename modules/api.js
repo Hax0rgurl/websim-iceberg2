@@ -88,11 +88,6 @@ const domainMapping = {
   }
 };
 
-// image generator mode (nano via URL param)
-const IMAGE_GEN_MODE = (() => {
-  try { return new URLSearchParams(window.location.search).get('imgGen') || 'default'; } catch { return 'default'; }
-})();
-
 function determineDomain(topic) {
   const lowerTopic = topic.toLowerCase();
   if (lowerTopic.includes('food') || lowerTopic.includes('cooking') || lowerTopic.includes('cuisine')) {
@@ -407,7 +402,6 @@ export async function fetchAllImages(levelsData, imageStatusCallback) {
  * @returns {Promise<string>} - A promise that resolves to the image URL.
  */
 async function generateImage(fact) { 
-  if (IMAGE_GEN_MODE === 'nano') return generateImageNanoBanana(fact);
   const prompt = fact.imagePrompt;
   const factName = fact.name || 'Unnamed Fact';
 
@@ -442,27 +436,4 @@ async function generateImage(fact) {
   const seed = Math.floor(Math.random() * 1000000); 
   const encodedPrompt = encodeURIComponent(prompt);
   return `${AI_CONFIG.imageApiUrl}${encodedPrompt}?nologo=true&seed=${seed}&width=300&height=300`;
-}
-
-/** Nano Banana generator: uses LLM to enrich the prompt before calling imageGen */
-async function generateImageNanoBanana(fact) {
-  const base = fact.imagePrompt || (fact.name || 'subject');
-  showNotification(`Nano Banana: thinking up an image for "${fact.name || 'Fact'}"...`);
-  try {
-    const completion = await websim.chat.completions.create({
-      messages: [
-        { role: "system", content: "You are Nano Banana, a prompt engineer for image generation. Think step-by-step (Gemini 2.5 Flash Thinking) and output only a single refined prompt string. No JSON, no quotes." },
-        { role: "user", content: `Make a concise, vivid prompt for a 300x300 image:\nSubject: ${base}\nStyle: photo-realistic or illustrative (whichever suits best), high clarity, well-lit, simple background, square framing, no text.\nInclude: subject, setting, focal details, lighting, mood, camera or lens where applicable.` }
-      ],
-    });
-    const refined = (completion && completion.content && typeof completion.content === 'string')
-      ? completion.content.trim() : base;
-    const result = await websim.imageGen({ prompt: refined, width: 300, height: 300 });
-    if (result && result.url) return result.url;
-    throw new Error("imageGen returned no url");
-  } catch (err) {
-    console.warn("Nano Banana failed, falling back:", err.message);
-    const seed = Math.floor(Math.random() * 1e6);
-    return `${AI_CONFIG.imageApiUrl}${encodeURIComponent(base)}?nologo=true&seed=${seed}&width=300&height=300`;
-  }
 }
