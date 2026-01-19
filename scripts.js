@@ -16,6 +16,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const categoryInput = document.getElementById('categoryInput');
   const generateBtn = document.getElementById('generateBtn');
   const downloadBtn = document.getElementById('downloadBtn');
+  const donateBtn = document.getElementById('donateBtn');
   const topicType = document.getElementById('topicType');
   const levelCount = document.getElementById('levelCount');
 
@@ -84,6 +85,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
       }
       downloadAllResearch(categoryInput.value.trim(), icebergDataGlobal, topicType.value);
+    });
+  }
+
+  if (donateBtn) {
+    donateBtn.addEventListener('click', () => {
+      window.websim.postComment({
+        content: "Love the Iceberg Generator! Here is a tip to keep the servers cold.",
+        credits: 50
+      }).catch(err => {
+        console.error("Donation flow cancelled or failed", err);
+      });
     });
   }
   
